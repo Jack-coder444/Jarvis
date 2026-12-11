@@ -1,6 +1,8 @@
 """JARVIS orchestration: brain, durable memory, planning and safe tools."""
 from __future__ import annotations
 
+import re
+
 from config import settings
 from core.brain import JarvisBrain
 from core.memory import MemoryStore
@@ -9,6 +11,12 @@ from tools.registry import ToolRegistry
 
 
 class JarvisAgent:
+    """Coordinates chat and explicit, transparent memory commands."""
+
+    _REMEMBER = re.compile(r"^remember that (.{1,120}?) is (.{1,1000})[.!]?$", re.I)
+    _RECALL = re.compile(r"^(?:what do you remember about|what is) (.{1,120})\??$", re.I)
+    _FORGET = re.compile(r"^forget (?:that )?(.{1,120})[.!]?$", re.I)
+
     def __init__(self, brain=None, memory=None, planner=None, tools=None) -> None:
         self.brain = brain or JarvisBrain()
         self.memory = memory or MemoryStore()
@@ -19,16 +27,47 @@ class JarvisAgent:
         text = user_text.strip()
         if not text:
             return "I'm ready when you are."
+
+        remember_match = self._REMEMBER.match(text)
+        if remember_match:
+            key, value = remember_match.groups()
+            key = key.strip().rstrip(" .?!")
+            value = value.strip()
+            self.memory.remember(key, value)
+            answer = f"I'll remember that {key} is {value}."
+            self._save_exchange(text, answer)
+            return answer
+
+        forget_match = self._FORGET.match(text)
+        if forget_match:
+            key = forget_match.group(1).strip().rstrip(" .?!")
+            removed = self.memory.forget(key)
+            answer = f"I've forgotten {key}." if removed else f"I don't have a saved fact called {key}."
+            self._save_exchange(text, answer)
+            return answer
+
+        recall_match = self._RECALL.match(text)
+        if recall_match:
+            key = recall_match.group(1).strip().rstrip(" .?!")
+            value = self.memory.recall(key)
+            if value is not None:
+                answer = f"You told me that {key} is {value}."
+                self._save_exchange(text, answer)
+                return answer
+
         history = self.memory.recent_messages(limit=18)
         facts = self.memory.all_facts()
         context = ""
         if facts:
-            context = "\n\nUser-approved remembered facts (use only when relevant): " + str(facts)
+            context = "\n\nSaved user facts (use only when relevant): " + str(facts)
         conversation = history + [{"role": "user", "content": text + context}]
         answer = self.brain.respond(conversation)
-        self.memory.add_message("user", text)
-        self.memory.add_message("assistant", answer)
+        self._save_exchange(text, answer)
         return answer
+
+    def _save_exchange(self, user_text: str, answer: str) -> None:
+        self.memory.add_message("user", user_text)
+        self.memory.add_message("assistant", answer)
 
     def create_plan(self, goal: str) -> dict:
         return self.planner.create_plan(goal).to_dict()
@@ -37,6 +76,8 @@ class JarvisAgent:
         return {
             "name": settings.APP_NAME,
             "provider": self.brain.active_provider,
+            "model": self.brain.active_model,
             "memory": "sqlite",
+            "saved_facts": len(self.memory.all_facts()),
             "tools": self.tools.descriptions(),
         }

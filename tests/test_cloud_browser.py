@@ -12,6 +12,14 @@ class CloudBrowserSafetyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             CloudBrowser._validate_url("http://localhost:8000")
 
+    def test_rejects_loopback_ip(self):
+        with self.assertRaises(ValueError):
+            CloudBrowser._validate_url("http://127.0.0.1:8000")
+
+    def test_rejects_embedded_credentials(self):
+        with self.assertRaises(ValueError):
+            CloudBrowser._validate_url("https://user:password@example.com")
+
     def test_requires_hostname(self):
         with self.assertRaises(ValueError):
             CloudBrowser._validate_url("https://")

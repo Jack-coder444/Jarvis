@@ -11,15 +11,13 @@ import ipaddress
 import socket
 from urllib.parse import urlparse
 
-from playwright.async_api import Browser, BrowserContext, Page, async_playwright
-
 
 class CloudBrowser:
     def __init__(self) -> None:
         self._playwright = None
-        self._browser: Browser | None = None
-        self._context: BrowserContext | None = None
-        self._page: Page | None = None
+        self._browser = None
+        self._context = None
+        self._page = None
         self._lock = asyncio.Lock()
 
     @staticmethod
@@ -44,6 +42,10 @@ class CloudBrowser:
     async def _ensure_started(self) -> None:
         if self._browser and self._browser.is_connected():
             return
+        try:
+            from playwright.async_api import async_playwright
+        except ImportError as exc:
+            raise ImportError("Install Playwright with 'pip install -r requirements.txt' and 'playwright install chromium'.") from exc
         self._playwright = await async_playwright().start()
         self._browser = await self._playwright.chromium.launch(headless=True)
         self._context = await self._browser.new_context(
@@ -51,6 +53,15 @@ class CloudBrowser:
             java_script_enabled=True,
             accept_downloads=False,
         )
+
+        async def guard_request(route):
+            try:
+                self._validate_url(route.request.url)
+                await route.continue_()
+            except (ValueError, Exception):
+                await route.abort()
+
+        await self._context.route("**/*", guard_request)
         self._page = await self._context.new_page()
         self._page.set_default_timeout(15000)
 
@@ -58,7 +69,6 @@ class CloudBrowser:
         safe_url = self._validate_url(url)
         async with self._lock:
             await self._ensure_started()
-            assert self._page is not None
             response = await self._page.goto(
                 safe_url, wait_until="domcontentloaded", timeout=30000
             )

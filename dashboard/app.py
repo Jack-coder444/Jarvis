@@ -127,9 +127,13 @@ async def live_voice(websocket: WebSocket):
         from google.genai import types
 
         client = genai.Client(api_key=settings.GEMINI_API_KEY)
+        saved_facts = agent.memory.all_facts()
+        voice_instructions = settings.SYSTEM_PROMPT
+        if saved_facts:
+            voice_instructions += "\\n\\nRelevant saved user facts: " + str(saved_facts)
         live_config = {
             "response_modalities": ["AUDIO"],
-            "system_instruction": settings.SYSTEM_PROMPT,
+            "system_instruction": voice_instructions,
             "input_audio_transcription": {},
             "output_audio_transcription": {},
         }
@@ -149,33 +153,38 @@ async def live_voice(websocket: WebSocket):
                         )
 
             async def receive_audio():
-                async for message in session.receive():
-                    server_content = getattr(message, "server_content", None)
-                    if not server_content:
-                        continue
-                    input_transcription = getattr(server_content, "input_transcription", None)
-                    if input_transcription and getattr(input_transcription, "text", None):
-                        await websocket.send_json({
-                            "type": "transcript", "role": "user",
-                            "text": input_transcription.text,
-                        })
-                    output_transcription = getattr(server_content, "output_transcription", None)
-                    if output_transcription and getattr(output_transcription, "text", None):
-                        await websocket.send_json({
-                            "type": "transcript", "role": "assistant",
-                            "text": output_transcription.text,
-                        })
-                    model_turn = getattr(server_content, "model_turn", None)
-                    if model_turn:
-                        for part in model_turn.parts or []:
-                            inline = getattr(part, "inline_data", None)
-                            if inline and inline.data:
+                while True:
+                    async for message in session.receive():
+                        server_content = getattr(message, "server_content", None)
+                        if not server_content:
+                            continue
+                        input_transcription = getattr(server_content, "input_transcription", None)
+                        if input_transcription and getattr(input_transcription, "text", None):
+                            heard = input_transcription.text.strip()
+                            if heard:
+                                agent.memory.add_message("user", heard)
                                 await websocket.send_json({
-                                    "type": "audio",
-                                    "data": base64.b64encode(inline.data).decode("ascii"),
+                                    "type": "transcript", "role": "user", "text": heard,
                                 })
-                    if getattr(server_content, "interrupted", False):
-                        await websocket.send_json({"type": "interrupted"})
+                        output_transcription = getattr(server_content, "output_transcription", None)
+                        if output_transcription and getattr(output_transcription, "text", None):
+                            spoken = output_transcription.text.strip()
+                            if spoken:
+                                agent.memory.add_message("assistant", spoken)
+                                await websocket.send_json({
+                                    "type": "transcript", "role": "assistant", "text": spoken,
+                                })
+                        model_turn = getattr(server_content, "model_turn", None)
+                        if model_turn:
+                            for part in model_turn.parts or []:
+                                inline = getattr(part, "inline_data", None)
+                                if inline and inline.data:
+                                    await websocket.send_json({
+                                        "type": "audio",
+                                        "data": base64.b64encode(inline.data).decode("ascii"),
+                                    })
+                        if getattr(server_content, "interrupted", False):
+                            await websocket.send_json({"type": "interrupted"})
 
             await asyncio.gather(send_audio(), receive_audio())
     except WebSocketDisconnect:

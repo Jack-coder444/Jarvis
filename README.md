@@ -11,9 +11,9 @@ A free-first personal AI assistant with Gemini/Groq provider fallback, SQLite me
   - `What is my favourite colour?`
   - `Forget my favourite colour.`
 - Dashboard controls to save and inspect named facts.
-- Futuristic responsive dashboard with animated JARVIS core visualiser, status telemetry, chat and memory panels.
+- Custom JARVIS desktop-style dashboard with animated core visualiser, a workspace dock (Assistant, Browser, Memory, System), status telemetry, chat and memory panels.
 - Gemini Live real-time voice bridge. The API key stays on the server; browser microphone audio is proxied over a WebSocket. Free-tier availability and quotas depend on Google.
-- Browser text-to-speech fallback for typed responses.
+- Browser speech-recognition and speech-synthesis fallback when Gemini Live/WebSocket is unavailable (browser support varies).
 - Optional Playwright headless browser session with explicit navigation, page text and screenshot preview. It is not yet an autonomous computer-use agent.
 - Starter task plans.
 - Safe built-in tools: UTC time and arithmetic-only calculator.
@@ -65,9 +65,9 @@ Open the forwarded port in Codespaces. Keep the port private. The dashboard is r
 
 Press **Start live voice** and allow microphone access. The browser streams microphone audio to the FastAPI backend, which connects to Gemini Live. Audio is returned to the browser for playback. The API key is never placed in frontend JavaScript.
 
-The free Gemini API tier has usage quotas and its free-tier content may be used to improve Google's products. Do not use it for confidential conversations, passwords, payment details or sensitive personal information. See Google's current [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing) and [Live API documentation](https://docs.cloud.google.com/gemini/platform/models/live-api) before use. If the Live API quota is unavailable, typed chat and browser speech synthesis remain available.
+The free Gemini API tier has usage quotas and its free-tier content may be used to improve Google's products. Do not use it for confidential conversations, passwords, payment details or sensitive personal information. See Google's current [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing) and [Live API documentation](https://docs.cloud.google.com/gemini/platform/models/live-api) before use. If the Live API quota or Codespaces WebSocket connection is unavailable, JARVIS attempts browser speech recognition plus browser speech synthesis. If the browser does not support speech recognition, typed chat and Read response aloud remain available.
 
-Microphone access generally requires HTTPS or localhost. Codespaces forwarded ports provide HTTPS. Mobile browser audio behaviour varies.
+Microphone access generally requires HTTPS or localhost. Codespaces forwarded ports provide HTTPS. Browser speech recognition availability varies by browser and device; some implementations send audio to the browser vendor's speech service.
 
 ## Browser preview
 
@@ -83,7 +83,8 @@ This first version is deliberately read-only. It cannot sign into accounts, clic
 - `/api/chat` — chat
 - `/api/plan` — starter plan generation
 - `/api/memory` — read/write saved facts
-- `/api/voice/live` — Gemini Live WebSocket
+- `/api/voice/status` — voice configuration and fallback status
+- `/api/voice/live` — Gemini Live WebSocket (also accepts a trailing slash)
 - `/api/browser/status` — browser status
 - `/api/browser/open` — navigate and inspect a public page
 - `/api/browser/close` — close the browser session

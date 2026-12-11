@@ -17,6 +17,7 @@ class DashboardContractTests(unittest.TestCase):
 
     def test_voice_status_and_websocket_routes_exist(self):
         self.assertIn('@app.get("/api/voice/status")', self.source)
+        self.assertIn('@app.get("/api/voice/live")', self.source)
         self.assertIn('@app.websocket("/api/voice/live")', self.source)
         self.assertIn('@app.websocket("/api/voice/live/")', self.source)
 

@@ -25,6 +25,8 @@ class CloudBrowser:
         parsed = urlparse(url.strip())
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError("Enter a complete public http:// or https:// URL.")
+        if parsed.username or parsed.password:
+            raise ValueError("URLs containing embedded credentials are blocked.")
         host = parsed.hostname.lower()
         if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
             raise ValueError("Local and internal network addresses are blocked.")
@@ -58,7 +60,7 @@ class CloudBrowser:
             try:
                 self._validate_url(route.request.url)
                 await route.continue_()
-            except (ValueError, Exception):
+            except Exception:
                 await route.abort()
 
         await self._context.route("**/*", guard_request)

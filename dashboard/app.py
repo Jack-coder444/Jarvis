@@ -123,6 +123,11 @@ def voice_status():
     }
 
 
+@app.get("/api/voice/live")
+def live_voice_http_help():
+    return {"detail": "This endpoint requires a WebSocket connection.", "websocket": "/api/voice/live", "status": "/api/voice/status"}
+
+
 @app.websocket("/api/voice/live/")
 @app.websocket("/api/voice/live")
 async def live_voice(websocket: WebSocket):
@@ -141,7 +146,7 @@ async def live_voice(websocket: WebSocket):
         saved_facts = agent.memory.all_facts()
         voice_instructions = settings.SYSTEM_PROMPT
         if saved_facts:
-            voice_instructions += "\\n\\nRelevant saved user facts: " + str(saved_facts)
+            voice_instructions += "\n\nRelevant saved user facts: " + str(saved_facts)
         live_config = {
             "response_modalities": ["AUDIO"],
             "system_instruction": voice_instructions,

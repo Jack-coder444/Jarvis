@@ -1,14 +1,22 @@
-"""Local FastAPI dashboard/API for JARVIS CORE."""
+"""JARVIS CORE dashboard, chat API, Live voice bridge and safe cloud browser."""
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
+import asyncio
+import base64
+
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
+from config import settings
 from core.agent import JarvisAgent
+from core.cloud_browser import cloud_browser
 
-app = FastAPI(title="JARVIS CORE", version="0.3.0",
-              description="Local-first personal AI assistant")
+app = FastAPI(
+    title="JARVIS CORE",
+    version="0.4.0",
+    description="Free-first personal AI assistant with voice and isolated browser prototype",
+)
 agent = JarvisAgent()
 
 
@@ -25,49 +33,26 @@ class RememberRequest(BaseModel):
     value: str = Field(min_length=1, max_length=2000)
 
 
+class BrowserOpenRequest(BaseModel):
+    url: str = Field(min_length=8, max_length=2000)
+
+
 @app.get("/", response_class=HTMLResponse)
 def home():
-    return """<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>JARVIS CORE</title><style>
-    :root{color-scheme:dark}body{font:16px system-ui;background:#0b1020;color:#e8edf8;max-width:900px;margin:32px auto;padding:0 18px}
-    h1{letter-spacing:.12em}.panel{background:#151e32;border:1px solid #293752;border-radius:14px;padding:18px;margin:16px 0}
-    textarea,input{box-sizing:border-box;width:100%;background:#0b1020;color:white;border:1px solid #40516e;border-radius:8px;padding:12px;margin:6px 0}
-    textarea{min-height:100px}button{background:#79a9ff;color:#07101f;border:0;border-radius:8px;padding:10px 16px;font-weight:700;margin:5px 5px 5px 0}
-    button.secondary{background:#293752;color:#e8edf8}pre{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#9aabc7}
-    .row{display:flex;gap:8px;flex-wrap:wrap}</style>
-    <h1>JARVIS CORE</h1><small>Personal assistant · Private Codespace dashboard</small>
-    <div class="panel"><h2>Ask JARVIS</h2><textarea id="message" placeholder="What would you like me to help with?"></textarea>
-    <div class="row"><button onclick="send()">Send</button><button class="secondary" onclick="listen()">🎙 Speak</button>
-    <button class="secondary" onclick="speakLast()">🔊 Read response</button><button class="secondary" onclick="stopSpeech()">Stop voice</button></div>
-    <small id="voiceStatus">Voice input depends on browser speech-recognition support. Spoken replies use browser text-to-speech.</small>
-    <pre id="answer" aria-live="polite"></pre></div>
-    <div class="panel"><h2>Long-term memory</h2><small>Save a fact explicitly. Example: key “favourite colour”, value “blue”.</small>
-    <input id="memoryKey" placeholder="Fact name"><input id="memoryValue" placeholder="Fact value">
-    <button onclick="saveMemory()">Save fact</button><button class="secondary" onclick="loadMemory()">View saved facts</button><pre id="memoryList"></pre></div>
-    <div class="panel"><h2>System status</h2><pre id="status">Loading…</pre></div>
-    <script>
-    let lastAnswer='';
-    async function send(){let a=document.getElementById('answer'),m=document.getElementById('message');if(!m.value.trim())return;
-      a.textContent='Thinking…';try{let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:m.value})});
-      let d=await r.json();lastAnswer=d.answer||d.detail||'No response';a.textContent=lastAnswer;}catch(e){a.textContent=String(e)}}
-    async function saveMemory(){let key=document.getElementById('memoryKey').value,value=document.getElementById('memoryValue').value;
-      let r=await fetch('/api/memory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,value})});let d=await r.json();
-      document.getElementById('memoryList').textContent=d.message||d.detail||JSON.stringify(d);loadMemory();}
-    async function loadMemory(){let r=await fetch('/api/memory'),d=await r.json();document.getElementById('memoryList').textContent=JSON.stringify(d.facts||d,null,2);}
-    function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){document.getElementById('voiceStatus').textContent='Speech recognition is not supported in this browser. Try a supported desktop browser.';return;}
-      const rec=new SR();rec.lang='en-GB';rec.interimResults=false;rec.onstart=()=>document.getElementById('voiceStatus').textContent='Listening…';
-      rec.onresult=e=>{document.getElementById('message').value=e.results[0][0].transcript;document.getElementById('voiceStatus').textContent='Speech captured. Press Send when ready.';};
-      rec.onerror=e=>document.getElementById('voiceStatus').textContent='Voice input error: '+e.error;rec.start();}
-    function speakLast(){if(!lastAnswer)return;if(!('speechSynthesis' in window)){document.getElementById('voiceStatus').textContent='Text-to-speech is unavailable in this browser.';return;}
-      speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(lastAnswer));}
-    function stopSpeech(){if('speechSynthesis' in window)speechSynthesis.cancel();}
-    fetch('/api/status').then(r=>r.json()).then(d=>document.getElementById('status').textContent=JSON.stringify(d,null,2));
-    </script></html>"""
+    return DASHBOARD_HTML
 
 
 @app.get("/api/status")
 def status():
-    return agent.status()
+    data = agent.status()
+    data.update({
+        "dashboard": "online",
+        "live_voice": bool(settings.GEMINI_API_KEY),
+        "live_voice_model": settings.GEMINI_LIVE_MODEL if settings.GEMINI_API_KEY else None,
+        "cloud_browser": "playwright optional; install browser to enable",
+        "execution_mode": "approval-first prototype",
+    })
+    return data
 
 
 @app.post("/api/chat")
@@ -102,6 +87,219 @@ def forget_memory(key: str):
     return {"deleted": agent.memory.forget(key)}
 
 
+@app.get("/api/browser/status")
+async def browser_status():
+    return await cloud_browser.status()
+
+
+@app.post("/api/browser/open")
+async def browser_open(request: BrowserOpenRequest):
+    try:
+        return await cloud_browser.open(request.url)
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Playwright is not installed. Run: pip install -r requirements.txt && playwright install chromium",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Browser navigation failed: {exc}") from exc
+
+
+@app.post("/api/browser/close")
+async def browser_close():
+    await cloud_browser.close()
+    return {"closed": True}
+
+
+@app.websocket("/api/voice/live")
+async def live_voice(websocket: WebSocket):
+    """Proxy PCM audio to Gemini Live without exposing the API key to the browser."""
+    await websocket.accept()
+    if not settings.GEMINI_API_KEY:
+        await websocket.send_json({"type": "error", "message": "Add GEMINI_API_KEY to your private .env file."})
+        await websocket.close(code=1011)
+        return
+
+    try:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=settings.GEMINI_API_KEY)
+        live_config = {
+            "response_modalities": ["AUDIO"],
+            "system_instruction": settings.SYSTEM_PROMPT,
+            "input_audio_transcription": {},
+            "output_audio_transcription": {},
+        }
+        async with client.aio.live.connect(
+            model=settings.GEMINI_LIVE_MODEL,
+            config=live_config,
+        ) as session:
+            await websocket.send_json({"type": "ready", "model": settings.GEMINI_LIVE_MODEL})
+
+            async def send_audio():
+                while True:
+                    payload = await websocket.receive_json()
+                    if payload.get("type") == "audio" and payload.get("data"):
+                        audio = base64.b64decode(payload["data"])
+                        await session.send_realtime_input(
+                            media=types.Blob(data=audio, mime_type="audio/pcm;rate=16000")
+                        )
+
+            async def receive_audio():
+                async for message in session.receive():
+                    server_content = getattr(message, "server_content", None)
+                    if not server_content:
+                        continue
+                    input_transcription = getattr(server_content, "input_transcription", None)
+                    if input_transcription and getattr(input_transcription, "text", None):
+                        await websocket.send_json({
+                            "type": "transcript", "role": "user",
+                            "text": input_transcription.text,
+                        })
+                    output_transcription = getattr(server_content, "output_transcription", None)
+                    if output_transcription and getattr(output_transcription, "text", None):
+                        await websocket.send_json({
+                            "type": "transcript", "role": "assistant",
+                            "text": output_transcription.text,
+                        })
+                    model_turn = getattr(server_content, "model_turn", None)
+                    if model_turn:
+                        for part in model_turn.parts or []:
+                            inline = getattr(part, "inline_data", None)
+                            if inline and inline.data:
+                                await websocket.send_json({
+                                    "type": "audio",
+                                    "data": base64.b64encode(inline.data).decode("ascii"),
+                                })
+                    if getattr(server_content, "interrupted", False):
+                        await websocket.send_json({"type": "interrupted"})
+
+            await asyncio.gather(send_audio(), receive_audio())
+    except WebSocketDisconnect:
+        return
+    except Exception as exc:
+        try:
+            await websocket.send_json({"type": "error", "message": str(exc)[:500]})
+            await websocket.close(code=1011)
+        except Exception:
+            pass
+
+
 @app.get("/health")
 def health():
     return {"ok": True, "service": "JARVIS CORE"}
+
+
+DASHBOARD_HTML = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050b16"><title>JARVIS CORE</title>
+<style>
+:root{color-scheme:dark;--bg:#050b16;--panel:rgba(11,24,43,.78);--line:rgba(75,157,220,.22);--cyan:#54d9ff;--blue:#438dff;--muted:#829bb8;--text:#e8f5ff;--green:#65e6b0;--amber:#ffc66d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 38%,#102746 0%,#081526 36%,#050b16 78%);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;background-image:linear-gradient(rgba(87,171,226,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(87,171,226,.16) 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,black,transparent 90%)}
+header{height:68px;padding:0 26px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:rgba(4,11,21,.72);backdrop-filter:blur(18px);position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:12px;letter-spacing:.2em;font-weight:800}.brand-mark{width:31px;height:31px;border:1px solid var(--cyan);border-radius:50%;display:grid;place-items:center;color:var(--cyan);box-shadow:0 0 20px #35bff455;font-size:18px}
+.header-right{display:flex;gap:18px;align-items:center;color:var(--muted);font-size:12px}.status-dot{display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;margin-right:7px;box-shadow:0 0 12px var(--green)}
+main{max-width:1440px;margin:auto;padding:24px;display:grid;grid-template-columns:minmax(220px,270px) minmax(340px,1fr) minmax(230px,290px);gap:18px}
+.panel{background:linear-gradient(150deg,rgba(15,34,57,.86),rgba(7,17,32,.84));border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 50px #0003;backdrop-filter:blur(16px);overflow:hidden}
+.panel-head{padding:15px 17px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;color:#b7d6f2;font-size:11px;letter-spacing:.16em;text-transform:uppercase}
+.panel-body{padding:16px}.eyebrow{font-size:10px;letter-spacing:.2em;color:var(--cyan);text-transform:uppercase}
+.left,.right{display:flex;flex-direction:column;gap:18px}.stat{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #ffffff0d}.stat:last-child{border:0}.stat span:first-child{color:var(--muted)}.stat strong{font-size:12px;font-weight:600;text-align:right}
+.pill{border:1px solid var(--line);border-radius:999px;padding:4px 9px;color:var(--green);font-size:10px;letter-spacing:.08em}
+.core-panel{min-height:540px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:28px 20px 20px;position:relative}
+.core-panel:before,.core-panel:after{content:"";position:absolute;width:78%;height:1px;left:11%;background:linear-gradient(90deg,transparent,var(--cyan),transparent);opacity:.35}
+.core-panel:before{top:18px}.core-panel:after{bottom:18px}
+.core-wrap{height:280px;width:280px;position:relative;display:grid;place-items:center;margin:16px auto 10px}
+.orbit{position:absolute;border:1px solid #59caff45;border-radius:50%;inset:9px;animation:spin 24s linear infinite}
+.orbit.o2{inset:27px;border-style:dashed;border-color:#59caff55;animation-direction:reverse;animation-duration:36s}
+.orbit.o3{inset:49px;border-color:#438dff65;animation-duration:16s}
+.orbit:before,.orbit:after{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 14px var(--cyan);top:14%;left:16%}
+.orbit:after{top:auto;left:auto;right:12%;bottom:18%;width:4px;height:4px}
+.core-glow{position:absolute;inset:65px;border-radius:50%;background:radial-gradient(circle,#1a8dca55 0%,#1166a833 42%,transparent 72%);filter:blur(7px)}
+.core-ring{width:150px;height:150px;border-radius:50%;border:2px solid #69dcffb0;display:grid;place-items:center;position:relative;box-shadow:0 0 25px #39c9ff55,inset 0 0 28px #39c9ff22;background:radial-gradient(circle,#16466b99,#07172b 70%);transition:.3s}
+.core-ring:before{content:"";position:absolute;inset:9px;border:1px solid #7be4ff55;border-radius:50%}
+.core-ring:after{content:"";position:absolute;inset:-8px;border:1px dashed #5bbfff55;border-radius:50%;animation:spin 14s linear infinite}
+.core-symbol{font-size:47px;color:#a9efff;text-shadow:0 0 22px var(--cyan);font-weight:200}
+body.listening .core-ring{box-shadow:0 0 55px #42dcff99,inset 0 0 38px #42dcff55;transform:scale(1.035)}
+body.speaking .core-ring{box-shadow:0 0 60px #438dffbb,inset 0 0 42px #438dff66}
+@keyframes spin{to{transform:rotate(360deg)}}
+.wave{display:flex;align-items:center;justify-content:center;gap:4px;height:32px;margin:6px auto 12px}.wave i{width:3px;height:7px;border-radius:4px;background:var(--cyan);opacity:.65}
+body.listening .wave i,body.speaking .wave i{animation:wave .7s ease-in-out infinite alternate}
+.wave i:nth-child(3n){animation-delay:.15s}.wave i:nth-child(2n){animation-delay:.3s}
+@keyframes wave{to{height:27px;opacity:1;box-shadow:0 0 9px var(--cyan)}}
+.core-state{letter-spacing:.25em;font-size:11px;color:var(--cyan);text-transform:uppercase}.core-caption{color:var(--muted);font-size:12px;margin-top:5px;text-align:center}
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin:18px 0 6px}
+button{border:1px solid #4c9bcf66;background:linear-gradient(145deg,#153b5b,#10243b);color:#dff7ff;border-radius:9px;padding:10px 15px;font-weight:650;cursor:pointer;transition:.18s}
+button:hover{border-color:var(--cyan);box-shadow:0 0 18px #3ccaff25;transform:translateY(-1px)}button.primary{background:linear-gradient(120deg,#176a9c,#2454a0);border-color:#5bd8ff88}button.danger{border-color:#f17e7e55;background:#401f2a}button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+textarea,input{width:100%;background:#071322;border:1px solid #31506e;border-radius:9px;color:var(--text);padding:12px;font:inherit;outline:none}textarea:focus,input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #54d9ff12}
+textarea{resize:vertical;min-height:78px}.chat-answer{white-space:pre-wrap;overflow-wrap:anywhere;color:#d9eaff;max-height:260px;overflow:auto;font-size:13px;margin-top:12px}
+.chat-meta{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;margin-top:8px}
+.memory-list{max-height:150px;overflow:auto;color:#bfd5eb;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.browser-shot{width:100%;aspect-ratio:16/10;object-fit:contain;background:#02070e;border:1px solid var(--line);border-radius:8px;margin-top:10px;display:none}
+.browser-text{max-height:130px;overflow:auto;white-space:pre-wrap;color:#a9bfd5;font-size:11px;margin-top:8px}
+.note{color:var(--muted);font-size:11px;line-height:1.5}.task-item{padding:10px 0;border-bottom:1px solid #ffffff0d}.task-item:last-child{border:0}
+footer{max-width:1440px;margin:0 auto;padding:0 24px 25px;color:#627b96;font-size:10px;display:flex;justify-content:space-between;gap:12px}
+@media(max-width:1050px){main{grid-template-columns:220px minmax(300px,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){header{height:58px;padding:0 14px}.header-right{gap:8px;font-size:10px}main{padding:12px;display:flex;flex-direction:column;gap:12px}.core-panel{order:0;min-height:450px;padding:22px 12px}.left{order:1;display:grid;grid-template-columns:1fr 1fr;gap:10px}.right{order:2;display:flex}.core-wrap{width:238px;height:238px}.core-ring{width:132px;height:132px}.core-symbol{font-size:40px}.panel-body{padding:13px}.panel-head{padding:12px 14px}footer{padding:0 14px 18px;flex-direction:column}.left .panel{min-width:0}.stat{font-size:11px}.stat strong{font-size:10px}}
+</style></head>
+<body>
+<header><div class="brand"><div class="brand-mark">✧</div><span>JARVIS <span style="color:var(--cyan)">CORE</span></span></div>
+<div class="header-right"><span><i class="status-dot"></i><span id="connection">CONNECTING</span></span><span id="clock">--:--:--</span></div></header>
+<main>
+<aside class="left">
+<section class="panel"><div class="panel-head">System telemetry <span class="pill">LIVE</span></div><div class="panel-body">
+<div class="stat"><span>AI provider</span><strong id="provider">Checking</strong></div><div class="stat"><span>Model</span><strong id="model">—</strong></div><div class="stat"><span>Memory facts</span><strong id="factCount">—</strong></div><div class="stat"><span>Voice engine</span><strong id="voiceEngine">Browser fallback</strong></div><div class="stat"><span>Cloud browser</span><strong id="browserStatus">Standby</strong></div></div></section>
+<section class="panel"><div class="panel-head">Long-term memory</div><div class="panel-body">
+<input id="memoryKey" placeholder="Fact name" aria-label="Fact name"><input id="memoryValue" placeholder="Fact value" aria-label="Fact value" style="margin-top:7px">
+<div class="actions" style="justify-content:flex-start;margin:9px 0"><button onclick="saveMemory()">Save</button><button onclick="loadMemory()">Refresh</button></div><div class="memory-list" id="memoryList">No facts loaded.</div></div></section>
+</aside>
+<section class="panel core-panel">
+<div class="eyebrow">Personal intelligence system</div>
+<div class="core-wrap"><div class="orbit"></div><div class="orbit o2"></div><div class="orbit o3"></div><div class="core-glow"></div><div class="core-ring"><div class="core-symbol">J</div></div></div>
+<div class="wave" id="wave"></div><div class="core-state" id="coreState">Systems ready</div><div class="core-caption" id="coreCaption">Awaiting your instruction</div>
+<div class="actions"><button class="primary" id="voiceButton" onclick="toggleVoice()">◉ Start live voice</button><button onclick="stopVoice()">■ End session</button></div>
+<div class="note" id="voiceNote">Live voice uses the Gemini API when configured. Your microphone audio is sent to Google for processing. Browser speech fallback is not enabled in this live session.</div>
+<div class="panel" style="width:100%;margin-top:20px;background:#071526aa"><div class="panel-head">Direct communication <span class="pill">TEXT</span></div><div class="panel-body">
+<textarea id="message" placeholder="Give JARVIS an instruction…" maxlength="12000"></textarea><div class="actions" style="justify-content:flex-start;margin:9px 0"><button class="primary" onclick="sendChat()">Send instruction</button><button onclick="speakLast()">Read response aloud</button><button class="danger" onclick="stopSpeech()">Stop audio</button></div><div class="chat-answer" id="answer" aria-live="polite"></div><div class="chat-meta"><span id="chatStatus">Conversation ready</span><span>JARVIS CORE</span></div></div></div>
+</section>
+<aside class="right">
+<section class="panel"><div class="panel-head">Cloud browser <span class="pill" id="browserPill">ISOLATED</span></div><div class="panel-body">
+<div class="note">A headless browser running inside this Codespace. Navigation and read-only inspection only; no sign-in, clicking, purchases or downloads.</div>
+<input id="browserUrl" type="url" placeholder="https://example.com" style="margin-top:10px">
+<div class="actions" style="justify-content:flex-start;margin:9px 0"><button class="primary" onclick="openBrowser()">Open website</button><button onclick="closeBrowser()">Close</button></div>
+<img id="browserShot" class="browser-shot" alt="Cloud browser screenshot"><div id="browserTitle" class="note"></div><div id="browserText" class="browser-text"></div></div></section>
+<section class="panel"><div class="panel-head">Task operations</div><div class="panel-body">
+<div class="task-item"><div class="eyebrow">Execution policy</div><strong>Approval first</strong><div class="note">Consequential actions remain disabled until explicit safeguards are added.</div></div>
+<div class="task-item"><div class="eyebrow">Current capability</div><strong>Chat · Memory · Plans · Browser preview</strong></div>
+<div class="task-item"><div class="eyebrow">Next infrastructure</div><strong>Persistent cloud desktop</strong><div class="note">Requires a separately provisioned VM. This Codespace browser is temporary.</div></div>
+</div></section>
+</aside>
+</main>
+<footer><span>JARVIS CORE · FREE-FIRST DEVELOPMENT BUILD</span><span>Private workspace · Credentials remain server-side</span></footer>
+<script>
+const $=id=>document.getElementById(id);let lastAnswer='',voiceSocket=null,micStream=null,audioContext=null,processor=null,voiceActive=false,nextPlayTime=0;
+$('wave').innerHTML=Array.from({length:35},()=>'<i></i>').join('');
+function setState(state,caption){$('coreState').textContent=state;$('coreCaption').textContent=caption;document.body.classList.toggle('listening',state==='Listening');document.body.classList.toggle('speaking',state==='JARVIS speaking');}
+function clock(){ $('clock').textContent=new Date().toLocaleTimeString([], {hour12:false});}clock();setInterval(clock,1000);
+async function refreshStatus(){try{const r=await fetch('/api/status'),d=await r.json();$('connection').textContent='CONNECTED';$('provider').textContent=d.provider||'Ready on first request';$('model').textContent=d.model||'Configured';$('factCount').textContent=d.saved_facts??0;$('voiceEngine').textContent=d.live_voice?'Gemini Live':'Browser fallback';$('voiceNote').textContent=d.live_voice?'Live voice enabled. Microphone audio is sent to Google Gemini for processing.':'Add GEMINI_API_KEY to the private .env file to enable Gemini Live.';const b=await fetch('/api/browser/status').then(x=>x.json());$('browserStatus').textContent=b.running?'Active':'Standby';}catch(e){$('connection').textContent='OFFLINE';}}
+async function sendChat(){const message=$('message').value.trim();if(!message)return;$('chatStatus').textContent='Processing…';$('answer').textContent='';try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Request failed');lastAnswer=d.answer;$('answer').textContent=lastAnswer;$('chatStatus').textContent='Response received';refreshStatus();}catch(e){$('answer').textContent=e.message;$('chatStatus').textContent='Request failed';}}
+$('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))sendChat();});
+async function saveMemory(){const key=$('memoryKey').value.trim(),value=$('memoryValue').value.trim();if(!key||!value)return;const r=await fetch('/api/memory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,value})});const d=await r.json();$('memoryList').textContent=d.message||d.detail||'Saved';$('memoryValue').value='';loadMemory();}
+async function loadMemory(){try{const d=await fetch('/api/memory').then(r=>r.json());$('memoryList').textContent=Object.keys(d.facts||{}).length?Object.entries(d.facts).map(([k,v])=>k+': '+v).join('\n'):'No saved facts';$('factCount').textContent=Object.keys(d.facts||{}).length;}catch(e){$('memoryList').textContent=e.message;}}
+async function openBrowser(){const url=$('browserUrl').value.trim();if(!url)return;$('browserTitle').textContent='Opening website…';try{const r=await fetch('/api/browser/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Browser unavailable');$('browserShot').src='data:image/jpeg;base64,'+d.screenshot;$('browserShot').style.display='block';$('browserTitle').textContent=d.title+' · HTTP '+(d.status_code??'—');$('browserText').textContent=d.text;$('browserUrl').value=d.url;$('browserStatus').textContent='Active';}catch(e){$('browserTitle').textContent=e.message;}}
+async function closeBrowser(){await fetch('/api/browser/close',{method:'POST'});$('browserShot').style.display='none';$('browserTitle').textContent='Browser session closed.';$('browserText').textContent='';$('browserStatus').textContent='Standby';}
+function bytesToBase64(bytes){let binary='';const chunk=0x8000;for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));return btoa(binary);}
+function downsampleTo16k(floatData,sourceRate){const ratio=sourceRate/16000;const length=Math.floor(floatData.length/ratio);const out=new Int16Array(length);for(let i=0;i<length;i++){let start=Math.floor(i*ratio),end=Math.floor((i+1)*ratio),sum=0;for(let j=start;j<end;j++)sum+=floatData[j];let sample=sum/Math.max(1,end-start);sample=Math.max(-1,Math.min(1,sample));out[i]=sample<0?sample*32768:sample*32767;}return new Uint8Array(out.buffer);}
+async function toggleVoice(){if(voiceActive){stopVoice();return;}await startVoice();}
+async function startVoice(){try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone access requires a secure browser connection.');micStream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});audioContext=new (window.AudioContext||window.webkitAudioContext)();await audioContext.resume();const scheme=location.protocol==='https:'?'wss':'ws';voiceSocket=new WebSocket(scheme+'://'+location.host+'/api/voice/live');$('voiceButton').disabled=true;setState('Connecting','Establishing secure live voice session');voiceSocket.onmessage=async event=>{const d=JSON.parse(event.data);if(d.type==='ready'){voiceActive=true;$('voiceButton').disabled=false;$('voiceButton').textContent='◉ Live voice active';setState('Listening','Speak naturally · JARVIS is listening');const source=audioContext.createMediaStreamSource(micStream);processor=audioContext.createScriptProcessor(4096,1,1);processor.onaudioprocess=e=>{if(!voiceActive||voiceSocket?.readyState!==WebSocket.OPEN)return;const pcm=downsampleTo16k(e.inputBuffer.getChannelData(0),audioContext.sampleRate);voiceSocket.send(JSON.stringify({type:'audio',data:bytesToBase64(pcm)}));};source.connect(processor);processor.connect(audioContext.destination);nextPlayTime=audioContext.currentTime+0.08;}else if(d.type==='audio'){playAudio(d.data);}else if(d.type==='transcript'){if(d.role==='assistant'){$('answer').textContent=d.text;lastAnswer=d.text;setState('JARVIS speaking','Live response');}else{$('chatStatus').textContent='Heard: '+d.text.slice(0,120);setState('Listening','JARVIS is listening');}}else if(d.type==='interrupted'){nextPlayTime=audioContext.currentTime;}else if(d.type==='error'){ $('voiceNote').textContent=d.message;stopVoice();}};voiceSocket.onclose=()=>{if(voiceActive)stopVoice();};voiceSocket.onerror=()=>{$('voiceNote').textContent='Live voice connection failed. Check API quota and model access.';};}catch(e){$('voiceNote').textContent=e.message;stopVoice();}}
+function playAudio(encoded){if(!audioContext)return;const raw=atob(encoded),buffer=new ArrayBuffer(raw.length),view=new Uint8Array(buffer);for(let i=0;i<raw.length;i++)view[i]=raw.charCodeAt(i);const pcm=new Int16Array(buffer);const floats=new Float32Array(pcm.length);for(let i=0;i<pcm.length;i++)floats[i]=pcm[i]/32768;const audio=audioContext.createBuffer(1,floats.length,24000);audio.copyToChannel(floats,0);const source=audioContext.createBufferSource();source.buffer=audio;source.connect(audioContext.destination);const start=Math.max(audioContext.currentTime+0.02,nextPlayTime);source.start(start);nextPlayTime=start+audio.duration;setState('JARVIS speaking','Live response');source.onended=()=>{if(voiceActive&&audioContext.currentTime>=nextPlayTime-.05)setState('Listening','Speak naturally · JARVIS is listening');};}
+function stopVoice(){voiceActive=false;if(processor){processor.disconnect();processor=null;}if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}if(voiceSocket){voiceSocket.close();voiceSocket=null;}if(audioContext){audioContext.close();audioContext=null;}$('voiceButton').disabled=false;$('voiceButton').textContent='◉ Start live voice';setState('Systems ready','Awaiting your instruction');}
+function speakLast(){if(!lastAnswer)return;if(!('speechSynthesis'in window))return;speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(lastAnswer));}
+function stopSpeech(){if('speechSynthesis'in window)speechSynthesis.cancel();}
+window.addEventListener('beforeunload',stopVoice);refreshStatus();loadMemory();setInterval(refreshStatus,20000);
+</script></body></html>"""

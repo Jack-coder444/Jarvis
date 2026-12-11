@@ -338,7 +338,7 @@ async function startVoice(){
   voiceSocket=new WebSocket(scheme+'://'+location.host+'/api/voice/live');
   voiceActive=true;$('voiceButton').disabled=true;setState('Connecting','Connecting to Gemini Live voice');
   let ready=false;
-  const timeout=setTimeout(()=>{if(!ready&&voiceSocket?.readyState!==WebSocket.OPEN){startBrowserVoice('Live voice gateway did not connect. Switched to browser voice.');}},7000);
+  const timeout=setTimeout(()=>{if(!ready){startBrowserVoice('Live voice gateway did not connect. Switched to browser voice.');}},7000);
   voiceSocket.onopen=()=>{$('voiceNote').textContent='Secure voice channel opened. Waiting for Gemini Live…';};
   voiceSocket.onmessage=async event=>{
    const d=JSON.parse(event.data);
@@ -365,7 +365,7 @@ function startBrowserVoice(note){
 }
 function cleanupLiveVoice(){if(processor){processor.disconnect();processor=null;}if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}if(voiceSocket){const s=voiceSocket;voiceSocket=null;s.onclose=null;s.close();}if(audioContext){audioContext.close();audioContext=null;}}
 function playAudio(encoded){if(!audioContext)return;const raw=atob(encoded),buffer=new ArrayBuffer(raw.length),view=new Uint8Array(buffer);for(let i=0;i<raw.length;i++)view[i]=raw.charCodeAt(i);const pcm=new Int16Array(buffer);const floats=new Float32Array(pcm.length);for(let i=0;i<pcm.length;i++)floats[i]=pcm[i]/32768;const audio=audioContext.createBuffer(1,floats.length,24000);audio.copyToChannel(floats,0);const source=audioContext.createBufferSource();source.buffer=audio;source.connect(audioContext.destination);const start=Math.max(audioContext.currentTime+0.02,nextPlayTime);source.start(start);nextPlayTime=start+audio.duration;setState('JARVIS speaking','Live response');source.onended=()=>{if(voiceActive&&audioContext.currentTime>=nextPlayTime-.05)setState('Listening','Speak naturally · JARVIS is listening');};}
-function stopVoice(){voiceActive=false;if(browserRecognition){const r=browserRecognition;browserRecognition=null;r.onend=null;try{r.stop();}catch(e){}}cleanupLiveVoice();$('voiceButton').disabled=false;$('voiceButton').textContent='◉ Start live voice';setState('Systems ready','Awaiting your instruction');}
+function stopVoice(){voiceActive=false;if('speechSynthesis'in window)speechSynthesis.cancel();if(browserRecognition){const r=browserRecognition;browserRecognition=null;r.onend=null;try{r.stop();}catch(e){}}cleanupLiveVoice();$('voiceButton').disabled=false;$('voiceButton').textContent='◉ Start live voice';setState('Systems ready','Awaiting your instruction');}
 function speakLast(){if(!lastAnswer)return;if(!('speechSynthesis'in window))return;speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(lastAnswer));}
 function stopSpeech(){if('speechSynthesis'in window)speechSynthesis.cancel();}
 window.addEventListener('beforeunload',stopVoice);refreshStatus();loadMemory();setInterval(refreshStatus,20000);

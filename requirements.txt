@@ -5,3 +5,4 @@ rich
 fastapi
 uvicorn
 pytest
+playwright

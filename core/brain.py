@@ -1,4 +1,4 @@
-
+"""Provider adapter with Gemini-first and Groq fallback."""
 from google import genai
 from google.genai import types
 from openai import OpenAI
@@ -7,54 +7,27 @@ from config import settings
 
 
 class JarvisBrain:
-
     def __init__(self):
-        self.gemini = None
-        self.groq = None
-
-        if settings.GEMINI_API_KEY:
-            self.gemini = genai.Client(
-                api_key=settings.GEMINI_API_KEY
-            )
-
-        if settings.GROQ_API_KEY:
-            self.groq = OpenAI(
-                api_key=settings.GROQ_API_KEY,
-                base_url="https://api.groq.com/openai/v1"
-            )
-
+        self.gemini = genai.Client(api_key=settings.GEMINI_API_KEY) if settings.GEMINI_API_KEY else None
+        self.groq = OpenAI(
+            api_key=settings.GROQ_API_KEY,
+            base_url="https://api.groq.com/openai/v1"
+        ) if settings.GROQ_API_KEY else None
         if not self.gemini and not self.groq:
-            raise ValueError("No AI providers configured.")
-
+            raise ValueError("No AI providers configured. Add GEMINI_API_KEY and/or GROQ_API_KEY to .env")
         self.active_provider = None
+        self.active_model = None
 
     def respond(self, conversation):
-
-        # Convert conversation into Gemini's expected format.
         gemini_history = []
-
         for message in conversation:
-            if message["role"] == "user":
-                gemini_history.append(
-                    types.Content(
-                        role="user",
-                        parts=[types.Part.from_text(
-                            text=message["content"]
-                        )]
-                    )
-                )
+            role = message.get("role")
+            content = message.get("content", "")
+            if role == "user":
+                gemini_history.append(types.Content(role="user", parts=[types.Part.from_text(text=content)]))
+            elif role == "assistant":
+                gemini_history.append(types.Content(role="model", parts=[types.Part.from_text(text=content)]))
 
-            elif message["role"] == "assistant":
-                gemini_history.append(
-                    types.Content(
-                        role="model",
-                        parts=[types.Part.from_text(
-                            text=message["content"]
-                        )]
-                    )
-                )
-
-        # Try Gemini first.
         if self.gemini:
             try:
                 response = self.gemini.models.generate_content(
@@ -65,39 +38,31 @@ class JarvisBrain:
                         max_output_tokens=1500
                     )
                 )
-
-                if response.text:
-                    self.active_provider = "gemini"
-                    return response.text
-
-                raise RuntimeError("Gemini returned an empty response.")
-
+                if response.text and response.text.strip():
+                    self.active_provider, self.active_model = "gemini", settings.GEMINI_MODEL
+                    return response.text.strip()
+                raise RuntimeError("Gemini returned an empty response")
             except Exception as error:
                 print(f"[JARVIS] Gemini unavailable: {error}")
-                print("[JARVIS] Switching to Groq...")
+                if self.groq:
+                    print("[JARVIS] Switching to Groq…")
 
-        # Try Groq as backup.
         if self.groq:
+            messages = [{"role": "system", "content": settings.SYSTEM_PROMPT}]
+            messages.extend(
+                {"role": m["role"], "content": m["content"]}
+                for m in conversation if m.get("role") in {"user", "assistant"}
+            )
             try:
-                messages = [
-                    {
-                        "role": "system",
-                        "content": settings.SYSTEM_PROMPT
-                    }
-                ] + conversation
-
                 response = self.groq.chat.completions.create(
-                    model=settings.GROQ_MODEL,
-                    messages=messages,
-                    max_tokens=1500
+                    model=settings.GROQ_MODEL, messages=messages, max_tokens=1500
                 )
-
-                self.active_provider = "groq"
-                return response.choices[0].message.content
-
+                answer = response.choices[0].message.content
+                if answer and answer.strip():
+                    self.active_provider, self.active_model = "groq", settings.GROQ_MODEL
+                    return answer.strip()
+                raise RuntimeError("Groq returned an empty response")
             except Exception as error:
                 print(f"[JARVIS] Groq unavailable: {error}")
 
-        raise RuntimeError(
-            "All configured AI providers are currently unavailable."
-        )
+        raise RuntimeError("All configured AI providers are currently unavailable.")

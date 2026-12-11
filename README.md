@@ -1,1 +1,108 @@
-# Jarvis
+# JARVIS CORE
+
+A free-first personal AI assistant with Gemini/Groq provider fallback, SQLite memory, planning, guarded tools, a futuristic dashboard, Gemini Live voice bridge and an isolated browser prototype.
+
+## Current capabilities
+
+- Gemini primary with Groq fallback (configure either or both).
+- Multi-turn conversation history persisted locally in SQLite.
+- Explicit long-term memory commands in chat:
+  - `Remember that my favourite colour is blue.`
+  - `What is my favourite colour?`
+  - `Forget my favourite colour.`
+- Dashboard controls to save and inspect named facts.
+- Custom JARVIS desktop-style dashboard with animated core visualiser, a workspace dock (Assistant, Browser, Memory, System), status telemetry, chat and memory panels.
+- Gemini Live real-time voice bridge. The API key stays on the server; browser microphone audio is proxied over a WebSocket. Free-tier availability and quotas depend on Google.
+- Browser speech-recognition and speech-synthesis fallback when Gemini Live/WebSocket is unavailable (browser support varies).
+- Optional Playwright headless browser session with explicit navigation, page text and screenshot preview. It is not yet an autonomous computer-use agent.
+- Starter task plans.
+- Safe built-in tools: UTC time and arithmetic-only calculator.
+- Tool registry supports approval gates for future consequential actions.
+- FastAPI endpoints for chat, status, plans, health, memory, live voice and browser preview.
+- Unit tests for memory, planning, tool safety and browser URL validation.
+- GitHub Actions workflow runs the unit tests on pushes and pull requests.
+
+## Requirements
+
+Python 3.11+ recommended. Use a virtual environment.
+
+## Setup
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\\Scripts\\activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Add your API keys to `.env`. Never commit this file. For Gemini Live, the same `GEMINI_API_KEY` is used. The optional `GEMINI_LIVE_MODEL` defaults to `gemini-3.8-live`.
+
+## Install the optional cloud browser
+
+```bash
+bash scripts/install_browser.sh
+```
+
+This installs Playwright and Chromium. The browser runs inside the current Codespace and is temporary. See [cloud/README.md](cloud/README.md) for the separate Oracle + Kasm persistent desktop plan.
+
+## Run
+
+Terminal:
+
+```bash
+python main.py
+```
+
+Dashboard:
+
+```bash
+uvicorn dashboard.app:app --host 0.0.0.0 --port 8000
+```
+
+Open the forwarded port in Codespaces. Keep the port private. The dashboard is responsive and can be opened on a phone.
+
+## Voice
+
+Press **Start live voice** and allow microphone access. The browser streams microphone audio to the FastAPI backend, which connects to Gemini Live. Audio is returned to the browser for playback. The API key is never placed in frontend JavaScript.
+
+The free Gemini API tier has usage quotas and its free-tier content may be used to improve Google's products. Do not use it for confidential conversations, passwords, payment details or sensitive personal information. See Google's current [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing) and [Live API documentation](https://docs.cloud.google.com/gemini/platform/models/live-api) before use. If the Live API quota or Codespaces WebSocket connection is unavailable, JARVIS attempts browser speech recognition plus browser speech synthesis. If the browser does not support speech recognition, typed chat and Read response aloud remain available.
+
+Microphone access generally requires HTTPS or localhost. Codespaces forwarded ports provide HTTPS. Browser speech recognition availability varies by browser and device; some implementations send audio to the browser vendor's speech service.
+
+## Browser preview
+
+The dashboard's Cloud Browser panel can open a public website, display a screenshot and extract visible page text. It rejects localhost/private-network destinations and blocks private destinations for browser requests.
+
+This first version is deliberately read-only. It cannot sign into accounts, click buttons, fill forms, purchase items, send messages, download files or run shell commands. Do not use it for sensitive accounts or private data. It runs in the Codespace and stops when the process/environment stops.
+
+## API endpoints
+
+- `/health` — health check
+- `/docs` — FastAPI API documentation
+- `/api/status` — provider and system status
+- `/api/chat` — chat
+- `/api/plan` — starter plan generation
+- `/api/memory` — read/write saved facts
+- `/api/voice/status` — voice configuration and fallback status
+- `/api/voice/live` — Gemini Live WebSocket (also accepts a trailing slash)
+- `/api/browser/status` — browser status
+- `/api/browser/open` — navigate and inspect a public page
+- `/api/browser/close` — close the browser session
+
+## Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions also runs the test suite when code is pushed to the development branch or a pull request is opened.
+
+## Memory and privacy
+
+The SQLite database is stored under `memory/jarvis.db` and is git-ignored. Conversation history and voice transcripts are stored locally in this database. Typed chat is sent to whichever configured model provider is active. Live voice audio is sent to Gemini when enabled. Do not store passwords, API keys, payment details or other secrets in assistant memory. Clear history with `MemoryStore.clear_messages()`; clear facts with `MemoryStore.clear_facts()`.
+
+## Safety and limitations
+
+Only explicitly registered tools can run. Tools marked `requires_approval=True` return a pending approval request rather than executing. No arbitrary shell execution, purchases, sending messages, account changes or destructive actions are enabled. The cloud browser currently provides user-initiated navigation and read-only inspection only; it is not yet controlled autonomously by the AI. The persistent cloud desktop requires a separately provisioned VM; setup notes are in [cloud/README.md](cloud/README.md).
+
+Free tiers are limited and can change. Never enable paid usage or expose credentials without reviewing the provider's terms and setting spending controls.

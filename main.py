@@ -1,46 +1,25 @@
-from core.brain import JarvisBrain
+from core.agent import JarvisAgent
 
 
 def main():
-
     print("\n================================")
     print("          JARVIS CORE")
     print("================================")
-    print("Multi-provider AI assistant")
-    print("Gemini + Groq")
+    print("Gemini + Groq | Persistent memory | Planning")
     print("Type 'exit' to shut down.\n")
 
-    brain = JarvisBrain()
-    conversation = []
-
+    agent = JarvisAgent()
     while True:
-
         user_input = input("You: ").strip()
-
         if user_input.lower() in {"exit", "quit"}:
             print("JARVIS: Until next time.")
             break
-
         if not user_input:
             continue
-
-        conversation.append({
-            "role": "user",
-            "content": user_input
-        })
-
         try:
-            answer = brain.respond(conversation)
-
-            print(f"\nJARVIS [{brain.active_provider.upper()}]:")
-            print(answer)
-            print()
-
-            conversation.append({
-                "role": "assistant",
-                "content": answer
-            })
-
+            answer = agent.respond(user_input)
+            provider = agent.brain.active_provider or "AI"
+            print(f"\nJARVIS [{provider.upper()}]:\n{answer}\n")
         except Exception as error:
             print(f"\nJARVIS ERROR: {error}\n")
 

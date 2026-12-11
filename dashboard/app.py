@@ -113,6 +113,17 @@ async def browser_close():
     return {"closed": True}
 
 
+@app.get("/api/voice/status")
+def voice_status():
+    return {
+        "websocket_route": "/api/voice/live",
+        "configured": bool(settings.GEMINI_API_KEY),
+        "model": settings.GEMINI_LIVE_MODEL if settings.GEMINI_API_KEY else None,
+        "fallback": "browser speech recognition and speech synthesis",
+    }
+
+
+@app.websocket("/api/voice/live/")
 @app.websocket("/api/voice/live")
 async def live_voice(websocket: WebSocket):
     """Proxy PCM audio to Gemini Live without exposing the API key to the browser."""
@@ -214,7 +225,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
 header{height:68px;padding:0 26px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:rgba(4,11,21,.72);backdrop-filter:blur(18px);position:sticky;top:0;z-index:5}
 .brand{display:flex;align-items:center;gap:12px;letter-spacing:.2em;font-weight:800}.brand-mark{width:31px;height:31px;border:1px solid var(--cyan);border-radius:50%;display:grid;place-items:center;color:var(--cyan);box-shadow:0 0 20px #35bff455;font-size:18px}
 .header-right{display:flex;gap:18px;align-items:center;color:var(--muted);font-size:12px}.status-dot{display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;margin-right:7px;box-shadow:0 0 12px var(--green)}
-main{max-width:1440px;margin:auto;padding:24px;display:grid;grid-template-columns:minmax(220px,270px) minmax(340px,1fr) minmax(230px,290px);gap:18px}
+main{max-width:1440px;margin:auto;padding:24px 24px 100px;display:grid;grid-template-columns:minmax(220px,270px) minmax(340px,1fr) minmax(230px,290px);gap:18px}
 .panel{background:linear-gradient(150deg,rgba(15,34,57,.86),rgba(7,17,32,.84));border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 50px #0003;backdrop-filter:blur(16px);overflow:hidden}
 .panel-head{padding:15px 17px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;color:#b7d6f2;font-size:11px;letter-spacing:.16em;text-transform:uppercase}
 .panel-body{padding:16px}.eyebrow{font-size:10px;letter-spacing:.2em;color:var(--cyan);text-transform:uppercase}
@@ -252,22 +263,26 @@ textarea{resize:vertical;min-height:78px}.chat-answer{white-space:pre-wrap;overf
 .browser-shot{width:100%;aspect-ratio:16/10;object-fit:contain;background:#02070e;border:1px solid var(--line);border-radius:8px;margin-top:10px;display:none}
 .browser-text{max-height:130px;overflow:auto;white-space:pre-wrap;color:#a9bfd5;font-size:11px;margin-top:8px}
 .note{color:var(--muted);font-size:11px;line-height:1.5}.task-item{padding:10px 0;border-bottom:1px solid #ffffff0d}.task-item:last-child{border:0}
+#desktopDock{position:fixed;z-index:20;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:7px;align-items:center;padding:9px 12px;border:1px solid #57cfff55;border-radius:18px;background:rgba(5,16,30,.88);box-shadow:0 12px 40px #0009,0 0 24px #1b9bc522;backdrop-filter:blur(20px);max-width:calc(100vw - 20px)}
+#desktopDock button{min-width:78px;padding:9px 12px;font-size:11px;background:linear-gradient(145deg,#102d48,#0a1b30)}
+#desktopDock button.active{border-color:var(--cyan);color:#fff;box-shadow:0 0 16px #54d9ff44}
+.window-focus{outline:1px solid #54d9ff66;box-shadow:0 0 30px #1a9ed522,0 14px 50px #0005}
 footer{max-width:1440px;margin:0 auto;padding:0 24px 25px;color:#627b96;font-size:10px;display:flex;justify-content:space-between;gap:12px}
 @media(max-width:1050px){main{grid-template-columns:220px minmax(300px,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:700px){header{height:58px;padding:0 14px}.header-right{gap:8px;font-size:10px}main{padding:12px;display:flex;flex-direction:column;gap:12px}.core-panel{order:0;min-height:450px;padding:22px 12px}.left{order:1;display:grid;grid-template-columns:1fr 1fr;gap:10px}.right{order:2;display:flex}.core-wrap{width:238px;height:238px}.core-ring{width:132px;height:132px}.core-symbol{font-size:40px}.panel-body{padding:13px}.panel-head{padding:12px 14px}footer{padding:0 14px 18px;flex-direction:column}.left .panel{min-width:0}.stat{font-size:11px}.stat strong{font-size:10px}}
+@media(max-width:700px){main{padding-bottom:112px}#desktopDock{bottom:8px;gap:3px;padding:6px}#desktopDock button{min-width:0;padding:9px 10px;font-size:10px}header{height:58px;padding:0 14px}.header-right{gap:8px;font-size:10px}main{padding:12px;display:flex;flex-direction:column;gap:12px}.core-panel{order:0;min-height:450px;padding:22px 12px}.left{order:1;display:grid;grid-template-columns:1fr 1fr;gap:10px}.right{order:2;display:flex}.core-wrap{width:238px;height:238px}.core-ring{width:132px;height:132px}.core-symbol{font-size:40px}.panel-body{padding:13px}.panel-head{padding:12px 14px}footer{padding:0 14px 18px;flex-direction:column}.left .panel{min-width:0}.stat{font-size:11px}.stat strong{font-size:10px}}
 </style></head>
 <body>
 <header><div class="brand"><div class="brand-mark">✧</div><span>JARVIS <span style="color:var(--cyan)">CORE</span></span></div>
 <div class="header-right"><span><i class="status-dot"></i><span id="connection">CONNECTING</span></span><span id="clock">--:--:--</span></div></header>
 <main>
 <aside class="left">
-<section class="panel"><div class="panel-head">System telemetry <span class="pill">LIVE</span></div><div class="panel-body">
+<section class="panel" id="systemWindow"><div class="panel-head">System telemetry <span class="pill">LIVE</span></div><div class="panel-body">
 <div class="stat"><span>AI provider</span><strong id="provider">Checking</strong></div><div class="stat"><span>Model</span><strong id="model">—</strong></div><div class="stat"><span>Memory facts</span><strong id="factCount">—</strong></div><div class="stat"><span>Voice engine</span><strong id="voiceEngine">Browser fallback</strong></div><div class="stat"><span>Cloud browser</span><strong id="browserStatus">Standby</strong></div></div></section>
-<section class="panel"><div class="panel-head">Long-term memory</div><div class="panel-body">
+<section class="panel" id="memoryWindow"><div class="panel-head">Long-term memory</div><div class="panel-body">
 <input id="memoryKey" placeholder="Fact name" aria-label="Fact name"><input id="memoryValue" placeholder="Fact value" aria-label="Fact value" style="margin-top:7px">
 <div class="actions" style="justify-content:flex-start;margin:9px 0"><button onclick="saveMemory()">Save</button><button onclick="loadMemory()">Refresh</button></div><div class="memory-list" id="memoryList">No facts loaded.</div></div></section>
 </aside>
-<section class="panel core-panel">
+<section class="panel core-panel" id="assistantWindow">
 <div class="eyebrow">Personal intelligence system</div>
 <div class="core-wrap"><div class="orbit"></div><div class="orbit o2"></div><div class="orbit o3"></div><div class="core-glow"></div><div class="core-ring"><div class="core-symbol">J</div></div></div>
 <div class="wave" id="wave"></div><div class="core-state" id="coreState">Systems ready</div><div class="core-caption" id="coreCaption">Awaiting your instruction</div>
@@ -277,7 +292,7 @@ footer{max-width:1440px;margin:0 auto;padding:0 24px 25px;color:#627b96;font-siz
 <textarea id="message" placeholder="Give JARVIS an instruction…" maxlength="12000"></textarea><div class="actions" style="justify-content:flex-start;margin:9px 0"><button class="primary" onclick="sendChat()">Send instruction</button><button onclick="speakLast()">Read response aloud</button><button class="danger" onclick="stopSpeech()">Stop audio</button></div><div class="chat-answer" id="answer" aria-live="polite"></div><div class="chat-meta"><span id="chatStatus">Conversation ready</span><span>JARVIS CORE</span></div></div></div>
 </section>
 <aside class="right">
-<section class="panel"><div class="panel-head">Cloud browser <span class="pill" id="browserPill">ISOLATED</span></div><div class="panel-body">
+<section class="panel" id="browserWindow"><div class="panel-head">Cloud browser <span class="pill" id="browserPill">ISOLATED</span></div><div class="panel-body">
 <div class="note">A headless browser running inside this Codespace. Navigation and read-only inspection only; no sign-in, clicking, purchases or downloads.</div>
 <input id="browserUrl" type="url" placeholder="https://example.com" style="margin-top:10px">
 <div class="actions" style="justify-content:flex-start;margin:9px 0"><button class="primary" onclick="openBrowser()">Open website</button><button onclick="closeBrowser()">Close</button></div>
@@ -289,25 +304,68 @@ footer{max-width:1440px;margin:0 auto;padding:0 24px 25px;color:#627b96;font-siz
 </div></section>
 </aside>
 </main>
+<nav id="desktopDock" aria-label="JARVIS desktop workspaces">
+<button class="active" onclick="openWorkspace('assistantWindow',this)">✧ Assistant</button>
+<button onclick="openWorkspace('browserWindow',this)">⌘ Browser</button>
+<button onclick="openWorkspace('memoryWindow',this)">▤ Memory</button>
+<button onclick="openWorkspace('systemWindow',this)">◈ System</button>
+</nav>
 <footer><span>JARVIS CORE · FREE-FIRST DEVELOPMENT BUILD</span><span>Private workspace · Credentials remain server-side</span></footer>
 <script>
-const $=id=>document.getElementById(id);let lastAnswer='',voiceSocket=null,micStream=null,audioContext=null,processor=null,voiceActive=false,nextPlayTime=0;
+const $=id=>document.getElementById(id);let browserRecognition=null;let lastAnswer='',voiceSocket=null,micStream=null,audioContext=null,processor=null,voiceActive=false,nextPlayTime=0;
 $('wave').innerHTML=Array.from({length:35},()=>'<i></i>').join('');
+function openWorkspace(id,button){const target=$(id);if(!target)return;target.scrollIntoView({behavior:'smooth',block:'center'});document.querySelectorAll('#desktopDock button').forEach(b=>b.classList.remove('active'));if(button)button.classList.add('active');target.classList.add('window-focus');setTimeout(()=>target.classList.remove('window-focus'),1100);}
 function setState(state,caption){$('coreState').textContent=state;$('coreCaption').textContent=caption;document.body.classList.toggle('listening',state==='Listening');document.body.classList.toggle('speaking',state==='JARVIS speaking');}
 function clock(){ $('clock').textContent=new Date().toLocaleTimeString([], {hour12:false});}clock();setInterval(clock,1000);
-async function refreshStatus(){try{const r=await fetch('/api/status'),d=await r.json();$('connection').textContent='CONNECTED';$('provider').textContent=d.provider||'Ready on first request';$('model').textContent=d.model||'Configured';$('factCount').textContent=d.saved_facts??0;$('voiceEngine').textContent=d.live_voice?'Gemini Live':'Browser fallback';$('voiceNote').textContent=d.live_voice?'Live voice enabled. Microphone audio is sent to Google Gemini for processing.':'Add GEMINI_API_KEY to the private .env file to enable Gemini Live.';const b=await fetch('/api/browser/status').then(x=>x.json());$('browserStatus').textContent=b.running?'Active':'Standby';}catch(e){$('connection').textContent='OFFLINE';}}
+async function refreshStatus(){try{const r=await fetch('/api/status'),d=await r.json();$('connection').textContent='CONNECTED';$('provider').textContent=d.provider||'Ready on first request';$('model').textContent=d.model||'Configured';$('factCount').textContent=d.saved_facts??0;$('voiceEngine').textContent=d.live_voice?'Gemini Live + fallback':'Browser fallback';$('voiceNote').textContent=d.live_voice?'Live voice enabled. Microphone audio is sent to Google Gemini for processing.':'Add GEMINI_API_KEY to the private .env file to enable Gemini Live.';const b=await fetch('/api/browser/status').then(x=>x.json());$('browserStatus').textContent=b.running?'Active':'Standby';}catch(e){$('connection').textContent='OFFLINE';}}
 async function sendChat(){const message=$('message').value.trim();if(!message)return;$('chatStatus').textContent='Processing…';$('answer').textContent='';try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Request failed');lastAnswer=d.answer;$('answer').textContent=lastAnswer;$('chatStatus').textContent='Response received';refreshStatus();}catch(e){$('answer').textContent=e.message;$('chatStatus').textContent='Request failed';}}
 $('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))sendChat();});
 async function saveMemory(){const key=$('memoryKey').value.trim(),value=$('memoryValue').value.trim();if(!key||!value)return;const r=await fetch('/api/memory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,value})});const d=await r.json();$('memoryList').textContent=d.message||d.detail||'Saved';$('memoryValue').value='';loadMemory();}
 async function loadMemory(){try{const d=await fetch('/api/memory').then(r=>r.json());$('memoryList').textContent=Object.keys(d.facts||{}).length?Object.entries(d.facts).map(([k,v])=>k+': '+v).join('\n'):'No saved facts';$('factCount').textContent=Object.keys(d.facts||{}).length;}catch(e){$('memoryList').textContent=e.message;}}
-async function openBrowser(){const url=$('browserUrl').value.trim();if(!url)return;$('browserTitle').textContent='Opening website…';try{const r=await fetch('/api/browser/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Browser unavailable');$('browserShot').src='data:image/jpeg;base64,'+d.screenshot;$('browserShot').style.display='block';$('browserTitle').textContent=d.title+' · HTTP '+(d.status_code??'—');$('browserText').textContent=d.text;$('browserUrl').value=d.url;$('browserStatus').textContent='Active';}catch(e){$('browserTitle').textContent=e.message;}}
+async function openBrowser(){const url=$('browserUrl').value.trim();if(!url)return;$('browserTitle').textContent='Opening website…';try{const r=await fetch('/api/browser/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Browser unavailable');$('browserShot').src='data:image/jpeg;base64,'+d.screenshot;$('browserShot').style.display='block';$('browserTitle').textContent=d.title+' · HTTP '+(d.status_code??'—');$('browserText').textContent=d.text;$('browserUrl').value=d.url;$('browserStatus').textContent='Active';const pageText=(d.title+' '+d.text).toLowerCase();if(/captcha|unusual traffic|verify you are human|robot check|automated quer/.test(pageText))$('browserTitle').textContent+=' · Human verification required — open this site in your normal browser to complete it.';}catch(e){$('browserTitle').textContent='Browser could not open this page: '+e.message+' Try another permitted public website or open it in your normal browser.';}}
 async function closeBrowser(){await fetch('/api/browser/close',{method:'POST'});$('browserShot').style.display='none';$('browserTitle').textContent='Browser session closed.';$('browserText').textContent='';$('browserStatus').textContent='Standby';}
 function bytesToBase64(bytes){let binary='';const chunk=0x8000;for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));return btoa(binary);}
 function downsampleTo16k(floatData,sourceRate){const ratio=sourceRate/16000;const length=Math.floor(floatData.length/ratio);const out=new Int16Array(length);for(let i=0;i<length;i++){let start=Math.floor(i*ratio),end=Math.floor((i+1)*ratio),sum=0;for(let j=start;j<end;j++)sum+=floatData[j];let sample=sum/Math.max(1,end-start);sample=Math.max(-1,Math.min(1,sample));out[i]=sample<0?sample*32768:sample*32767;}return new Uint8Array(out.buffer);}
 async function toggleVoice(){if(voiceActive){stopVoice();return;}await startVoice();}
-async function startVoice(){try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone access requires a secure browser connection.');micStream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});audioContext=new (window.AudioContext||window.webkitAudioContext)();await audioContext.resume();const scheme=location.protocol==='https:'?'wss':'ws';voiceSocket=new WebSocket(scheme+'://'+location.host+'/api/voice/live');$('voiceButton').disabled=true;setState('Connecting','Establishing secure live voice session');voiceSocket.onmessage=async event=>{const d=JSON.parse(event.data);if(d.type==='ready'){voiceActive=true;$('voiceButton').disabled=false;$('voiceButton').textContent='◉ Live voice active';setState('Listening','Speak naturally · JARVIS is listening');const source=audioContext.createMediaStreamSource(micStream);processor=audioContext.createScriptProcessor(4096,1,1);processor.onaudioprocess=e=>{if(!voiceActive||voiceSocket?.readyState!==WebSocket.OPEN)return;const pcm=downsampleTo16k(e.inputBuffer.getChannelData(0),audioContext.sampleRate);voiceSocket.send(JSON.stringify({type:'audio',data:bytesToBase64(pcm)}));};source.connect(processor);processor.connect(audioContext.destination);nextPlayTime=audioContext.currentTime+0.08;}else if(d.type==='audio'){playAudio(d.data);}else if(d.type==='transcript'){if(d.role==='assistant'){$('answer').textContent=d.text;lastAnswer=d.text;setState('JARVIS speaking','Live response');}else{$('chatStatus').textContent='Heard: '+d.text.slice(0,120);setState('Listening','JARVIS is listening');}}else if(d.type==='interrupted'){nextPlayTime=audioContext.currentTime;}else if(d.type==='error'){ $('voiceNote').textContent=d.message;stopVoice();}};voiceSocket.onclose=()=>{if(voiceActive)stopVoice();};voiceSocket.onerror=()=>{$('voiceNote').textContent='Live voice connection failed. Check API quota and model access.';};}catch(e){$('voiceNote').textContent=e.message;stopVoice();}}
+async function startVoice(){
+ try{
+  const status=await fetch('/api/voice/status').then(r=>r.json());
+  if(!status.configured){startBrowserVoice('Gemini Live is not configured. Using browser voice fallback.');return;}
+  if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone access requires HTTPS and browser microphone support.');
+  micStream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  audioContext=new (window.AudioContext||window.webkitAudioContext)();await audioContext.resume();
+  const scheme=location.protocol==='https:'?'wss':'ws';
+  voiceSocket=new WebSocket(scheme+'://'+location.host+'/api/voice/live');
+  voiceActive=true;$('voiceButton').disabled=true;setState('Connecting','Connecting to Gemini Live voice');
+  let ready=false;
+  const timeout=setTimeout(()=>{if(!ready&&voiceSocket?.readyState!==WebSocket.OPEN){startBrowserVoice('Live voice gateway did not connect. Switched to browser voice.');}},7000);
+  voiceSocket.onopen=()=>{$('voiceNote').textContent='Secure voice channel opened. Waiting for Gemini Live…';};
+  voiceSocket.onmessage=async event=>{
+   const d=JSON.parse(event.data);
+   if(d.type==='ready'){ready=true;clearTimeout(timeout);$('voiceButton').disabled=false;$('voiceButton').textContent='◉ Live voice active';$('voiceNote').textContent='Gemini Live connected. If the session drops, JARVIS will try browser voice.';setState('Listening','Speak naturally · JARVIS is listening');const source=audioContext.createMediaStreamSource(micStream);processor=audioContext.createScriptProcessor(4096,1,1);processor.onaudioprocess=e=>{if(!voiceActive||voiceSocket?.readyState!==WebSocket.OPEN)return;const pcm=downsampleTo16k(e.inputBuffer.getChannelData(0),audioContext.sampleRate);voiceSocket.send(JSON.stringify({type:'audio',data:bytesToBase64(pcm)}));};source.connect(processor);processor.connect(audioContext.destination);nextPlayTime=audioContext.currentTime+0.08;}
+   else if(d.type==='audio')playAudio(d.data);
+   else if(d.type==='transcript'){if(d.role==='assistant'){$('answer').textContent=d.text;lastAnswer=d.text;setState('JARVIS speaking','Live response');}else{$('chatStatus').textContent='Heard: '+d.text.slice(0,120);setState('Listening','JARVIS is listening');}}
+   else if(d.type==='interrupted'){if(audioContext)nextPlayTime=audioContext.currentTime;}
+   else if(d.type==='error'){clearTimeout(timeout);startBrowserVoice('Gemini Live unavailable: '+d.message+'. Switched to browser voice.');}
+  };
+  voiceSocket.onclose=()=>{clearTimeout(timeout);if(voiceActive&&!browserRecognition)startBrowserVoice('Live voice connection closed. Switched to browser voice.');};
+  voiceSocket.onerror=()=>{$('voiceNote').textContent='Live voice gateway failed. Trying browser voice fallback…';};
+ }catch(e){startBrowserVoice('Live voice could not start: '+e.message+'. Trying browser voice fallback.');}
+}
+function startBrowserVoice(note){
+ cleanupLiveVoice();voiceActive=true;
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognition){voiceActive=false;$('voiceButton').disabled=false;$('voiceButton').textContent='◉ Start live voice';$('voiceNote').textContent=note+' This browser does not provide speech recognition. Use the text box and Read response aloud.';setState('Systems ready','Text and spoken playback available');return;}
+ browserRecognition=new SpeechRecognition();browserRecognition.lang=navigator.language||'en-GB';browserRecognition.continuous=true;browserRecognition.interimResults=false;
+ browserRecognition.onstart=()=>{$('voiceButton').disabled=false;$('voiceButton').textContent='◉ Browser voice active';$('voiceNote').textContent=note+' Speech recognition is handled by your browser; responses use browser speech synthesis.';setState('Listening','Speak naturally · browser voice mode');};
+ browserRecognition.onresult=async event=>{const result=event.results[event.results.length-1];if(!result.isFinal)return;const message=result[0].transcript.trim();if(!message)return;$('chatStatus').textContent='Heard: '+message;setState('Processing','JARVIS is preparing a response');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Assistant request failed');lastAnswer=d.answer;$('answer').textContent=lastAnswer;$('chatStatus').textContent='Response received';if('speechSynthesis'in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(lastAnswer));}setState('Listening','Speak naturally · browser voice mode');refreshStatus();}catch(e){$('voiceNote').textContent=e.message;setState('Systems ready','Voice request failed');}};
+ browserRecognition.onerror=event=>{$('voiceNote').textContent='Browser speech error: '+event.error+'. You can still type and use Read response aloud.';};
+ browserRecognition.onend=()=>{if(voiceActive&&browserRecognition){try{browserRecognition.start();}catch(e){}}};
+ try{browserRecognition.start();}catch(e){voiceActive=false;$('voiceNote').textContent=note+' '+e.message;}
+}
+function cleanupLiveVoice(){if(processor){processor.disconnect();processor=null;}if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}if(voiceSocket){const s=voiceSocket;voiceSocket=null;s.onclose=null;s.close();}if(audioContext){audioContext.close();audioContext=null;}}
 function playAudio(encoded){if(!audioContext)return;const raw=atob(encoded),buffer=new ArrayBuffer(raw.length),view=new Uint8Array(buffer);for(let i=0;i<raw.length;i++)view[i]=raw.charCodeAt(i);const pcm=new Int16Array(buffer);const floats=new Float32Array(pcm.length);for(let i=0;i<pcm.length;i++)floats[i]=pcm[i]/32768;const audio=audioContext.createBuffer(1,floats.length,24000);audio.copyToChannel(floats,0);const source=audioContext.createBufferSource();source.buffer=audio;source.connect(audioContext.destination);const start=Math.max(audioContext.currentTime+0.02,nextPlayTime);source.start(start);nextPlayTime=start+audio.duration;setState('JARVIS speaking','Live response');source.onended=()=>{if(voiceActive&&audioContext.currentTime>=nextPlayTime-.05)setState('Listening','Speak naturally · JARVIS is listening');};}
-function stopVoice(){voiceActive=false;if(processor){processor.disconnect();processor=null;}if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}if(voiceSocket){voiceSocket.close();voiceSocket=null;}if(audioContext){audioContext.close();audioContext=null;}$('voiceButton').disabled=false;$('voiceButton').textContent='◉ Start live voice';setState('Systems ready','Awaiting your instruction');}
+function stopVoice(){voiceActive=false;if(browserRecognition){const r=browserRecognition;browserRecognition=null;r.onend=null;try{r.stop();}catch(e){}}cleanupLiveVoice();$('voiceButton').disabled=false;$('voiceButton').textContent='◉ Start live voice';setState('Systems ready','Awaiting your instruction');}
 function speakLast(){if(!lastAnswer)return;if(!('speechSynthesis'in window))return;speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(lastAnswer));}
 function stopSpeech(){if('speechSynthesis'in window)speechSynthesis.cancel();}
 window.addEventListener('beforeunload',stopVoice);refreshStatus();loadMemory();setInterval(refreshStatus,20000);

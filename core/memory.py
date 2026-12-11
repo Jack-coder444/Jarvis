@@ -1,4 +1,4 @@
-"""SQLite-backed conversation and fact memory for JARVIS CORE."""
+"""SQLite-backed conversation and explicit user-approved fact memory."""
 from __future__ import annotations
 
 import json
@@ -9,7 +9,7 @@ from typing import Any
 
 
 class MemoryStore:
-    """Small, local-first memory store. The database is never committed to git."""
+    """Local-first memory store. The database is excluded from version control."""
 
     def __init__(self, db_path: str | Path = "memory/jarvis.db") -> None:
         self.db_path = Path(db_path)
@@ -39,10 +39,9 @@ class MemoryStore:
     def add_message(self, role: str, content: str) -> None:
         if role not in {"user", "assistant"}:
             raise ValueError("role must be user or assistant")
-        if not content.strip():
-            return
-        with self._lock, self._connect() as db:
-            db.execute("INSERT INTO messages(role, content) VALUES (?, ?)", (role, content))
+        if content.strip():
+            with self._lock, self._connect() as db:
+                db.execute("INSERT INTO messages(role, content) VALUES (?, ?)", (role, content))
 
     def recent_messages(self, limit: int = 20) -> list[dict[str, str]]:
         limit = max(1, min(int(limit), 200))
@@ -72,6 +71,15 @@ class MemoryStore:
             rows = db.execute("SELECT key, value FROM facts ORDER BY key").fetchall()
         return {row["key"]: json.loads(row["value"]) for row in rows}
 
+    def forget(self, key: str) -> bool:
+        with self._lock, self._connect() as db:
+            cursor = db.execute("DELETE FROM facts WHERE key=?", (key.strip(),))
+        return cursor.rowcount > 0
+
     def clear_messages(self) -> None:
         with self._lock, self._connect() as db:
             db.execute("DELETE FROM messages")
+
+    def clear_facts(self) -> None:
+        with self._lock, self._connect() as db:
+            db.execute("DELETE FROM facts")

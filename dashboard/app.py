@@ -97,6 +97,8 @@ async def chat(request: ChatRequest):
             return browser_result
         answer = await asyncio.to_thread(agent.respond, request.message)
         return {"answer": answer}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Assistant unavailable: {exc}") from exc
 

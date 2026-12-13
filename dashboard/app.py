@@ -5,7 +5,7 @@ import asyncio
 import base64
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from config import settings
@@ -275,7 +275,12 @@ textarea{resize:vertical;min-height:78px}.chat-answer{white-space:pre-wrap;overf
 footer{max-width:1440px;margin:0 auto;padding:0 24px 25px;color:#627b96;font-size:10px;display:flex;justify-content:space-between;gap:12px}
 @media(max-width:1050px){main{grid-template-columns:220px minmax(300px,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){main{padding-bottom:112px}#desktopDock{bottom:8px;gap:3px;padding:6px}#desktopDock button{min-width:0;padding:9px 10px;font-size:10px}header{height:58px;padding:0 14px}.header-right{gap:8px;font-size:10px}main{padding:12px;display:flex;flex-direction:column;gap:12px}.core-panel{order:0;min-height:450px;padding:22px 12px}.left{order:1;display:grid;grid-template-columns:1fr 1fr;gap:10px}.right{order:2;display:flex}.core-wrap{width:238px;height:238px}.core-ring{width:132px;height:132px}.core-symbol{font-size:40px}.panel-body{padding:13px}.panel-head{padding:12px 14px}footer{padding:0 14px 18px;flex-direction:column}.left .panel{min-width:0}.stat{font-size:11px}.stat strong{font-size:10px}}
-</style></head>
+</style><link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JARVIS CORE">
+<link rel="apple-touch-icon" href="/icon.svg">
+</head>
 <body>
 <header><div class="brand"><div class="brand-mark">✧</div><span>JARVIS <span style="color:var(--cyan)">CORE</span></span></div>
 <div class="header-right"><span><i class="status-dot"></i><span id="connection">CONNECTING</span></span><span id="clock">--:--:--</span></div></header>
@@ -374,4 +379,81 @@ function stopVoice(){voiceActive=false;if('speechSynthesis'in window)speechSynth
 function speakLast(){if(!lastAnswer)return;if(!('speechSynthesis'in window))return;speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(lastAnswer));}
 function stopSpeech(){if('speechSynthesis'in window)speechSynthesis.cancel();}
 window.addEventListener('beforeunload',stopVoice);refreshStatus();loadMemory();setInterval(refreshStatus,20000);
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));}
 </script></body></html>"""
+
+
+# Installable JARVIS desktop shell (Progressive Web App).
+PWA_MANIFEST = {
+    "id": "/",
+    "name": "JARVIS CORE",
+    "short_name": "JARVIS",
+    "description": "Personal AI assistant desktop",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#050b16",
+    "theme_color": "#050b16",
+    "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}],
+}
+
+PWA_SERVICE_WORKER = r"""
+const CACHE = "jarvis-shell-v1";
+const SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
+self.addEventListener("install", event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
+  self.skipWaiting();
+});
+self.addEventListener("activate", event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))));
+  self.clients.claim();
+});
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/docs") || url.pathname.startsWith("/openapi.json")) return;
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).then(response => {
+      if (response.ok) caches.open(CACHE).then(cache => cache.put("/", response.clone()));
+      return response;
+    }).catch(() => caches.match("/")));
+    return;
+  }
+  event.respondWith(caches.match(request).then(cached => cached || fetch(request)));
+});
+"""
+
+PWA_ICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><radialGradient id="g"><stop stop-color="#16466b"/><stop offset="1" stop-color="#050b16"/></radialGradient></defs>
+<rect width="512" height="512" rx="112" fill="#050b16"/>
+<circle cx="256" cy="256" r="184" fill="url(#g)" stroke="#54d9ff" stroke-width="12"/>
+<circle cx="256" cy="256" r="146" fill="none" stroke="#438dff" stroke-width="5" stroke-dasharray="12 15"/>
+<path d="M256 112v288M112 256h288M154 154l204 204M358 154 154 358" stroke="#54d9ff" stroke-opacity=".5" stroke-width="5"/>
+<circle cx="256" cy="256" r="78" fill="#0b2139" stroke="#a9efff" stroke-width="8"/>
+<text x="256" y="279" text-anchor="middle" font-family="Arial,sans-serif" font-size="66" font-weight="bold" fill="#e8f5ff">J</text>
+</svg>"""
+
+
+@app.get("/manifest.webmanifest")
+def pwa_manifest():
+    import json
+    return Response(
+        content=json.dumps(PWA_MANIFEST),
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/sw.js")
+def pwa_service_worker():
+    return Response(
+        content=PWA_SERVICE_WORKER,
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+    )
+
+
+@app.get("/icon.svg")
+def pwa_icon():
+    return Response(content=PWA_ICON, media_type="image/svg+xml")

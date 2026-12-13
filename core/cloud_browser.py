@@ -36,11 +36,12 @@ class CloudBrowser:
             addresses = {item[4][0] for item in socket.getaddrinfo(host, None)}
         except socket.gaierror as exc:
             raise ValueError("The website hostname could not be resolved.") from exc
+        if not addresses:
+            raise ValueError("The website hostname did not resolve to a public address.")
         for address in addresses:
             ip = ipaddress.ip_address(address)
-            if (ip.is_private or ip.is_loopback or ip.is_link_local or
-                    ip.is_reserved or ip.is_multicast or ip.is_unspecified):
-                raise ValueError("Private and internal network destinations are blocked.")
+            if not ip.is_global:
+                raise ValueError("Private and non-public network destinations are blocked.")
         return url.strip()
 
     async def _ensure_started(self) -> None:

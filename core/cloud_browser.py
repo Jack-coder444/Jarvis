@@ -111,7 +111,13 @@ class CloudBrowser:
             raise ValueError("This link may trigger a consequential action and is blocked.")
         async with self._lock:
             await self._ensure_started()
-            await self._page.get_by_role("link", name=label, exact=True).first.click(timeout=15000)
+            locator = self._page.get_by_role("link", name=label, exact=True).first
+            href = await locator.get_attribute("href")
+            if not href:
+                raise ValueError("Only ordinary HTTP/HTTPS links can be opened.")
+            from urllib.parse import urljoin
+            self._validate_url(urljoin(self._page.url, href))
+            await locator.click(timeout=15000)
             await self._page.wait_for_load_state("domcontentloaded", timeout=15000)
             return await self._snapshot()
 

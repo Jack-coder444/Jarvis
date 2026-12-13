@@ -42,6 +42,14 @@ class WorkspaceWriteRequest(BaseModel):
     content: str = Field(max_length=1000000)
     overwrite: bool = False
 
+class ToolRunRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    arguments: dict = Field(default_factory=dict)
+
+
+class ToolApprovalRequest(BaseModel):
+    approval_id: str = Field(min_length=1, max_length=80)
+
 
 @app.get("/", response_class=HTMLResponse)
 def home():
@@ -91,6 +99,34 @@ def save_memory(request: RememberRequest):
 @app.delete("/api/memory/{key}")
 def forget_memory(key: str):
     return {"deleted": agent.memory.forget(key)}
+
+
+@app.get("/api/tools")
+def list_tools():
+    return {"tools": agent.tools.descriptions()}
+
+
+@app.post("/api/tools/run")
+def run_tool(request: ToolRunRequest):
+    try:
+        return agent.tools.run(request.name, request.arguments)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/tools/approve")
+def approve_tool(request: ToolApprovalRequest):
+    try:
+        return agent.tools.approve(request.approval_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/tools/reject")
+def reject_tool(request: ToolApprovalRequest):
+    return {"rejected": agent.tools.reject(request.approval_id)}
 
 
 @app.get("/api/files")

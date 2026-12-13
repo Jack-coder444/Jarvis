@@ -34,6 +34,13 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn("base64.b64decode(encoded, validate=True)", self.source)
         self.assertIn("len(audio) > 128000", self.source)
 
+    def test_desktop_settings_support_themes_and_reduced_motion(self):
+        self.assertIn('id="settingsWindow"', self.source)
+        self.assertIn("function setDesktopTheme(theme)", self.source)
+        self.assertIn("function setDesktopMotion(mode)", self.source)
+        self.assertIn("jarvis-theme", self.source)
+        self.assertIn("data-motion=\"reduced\"", self.source)
+
     def test_task_planner_app_is_available_in_desktop(self):
         self.assertIn('id="planWindow"', self.source)
         self.assertIn("function createPlan()", self.source)

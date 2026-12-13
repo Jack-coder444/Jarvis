@@ -70,6 +70,12 @@ The free Gemini API tier has usage quotas and its free-tier content may be used 
 
 Microphone access generally requires HTTPS or localhost. Codespaces forwarded ports provide HTTPS. Browser speech recognition availability varies by browser and device; some implementations send audio to the browser vendor's speech service.
 
+## Install JARVIS as an app
+
+The dashboard includes a Progressive Web App manifest, app icon and service worker. In a supported browser, use the browser's **Install app** option. On iPhone/iPad, open the dashboard in Safari, tap **Share**, then **Add to Home Screen**.
+
+The installed app is a shortcut and standalone web-app shell, not a separate operating system. The Codespace and dashboard server must still be running for AI, memory, browser and voice features to work. The service worker caches only the dashboard shell; it deliberately does not cache API responses or private memory.
+
 ## Browser preview
 
 The dashboard's Cloud Browser panel can open a public website, display a screenshot and extract visible page text. It rejects localhost/private-network destinations and blocks private destinations for browser requests.

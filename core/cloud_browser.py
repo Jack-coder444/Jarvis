@@ -52,12 +52,22 @@ class CloudBrowser:
             raise ImportError("Install Playwright with 'pip install -r requirements.txt' and 'playwright install chromium'.") from exc
         self._playwright = await async_playwright().start()
         cdp_url = os.getenv("JARVIS_BROWSER_CDP_URL", "").strip()
+        if cdp_url and not cdp_url.startswith(("http://127.0.0.1:", "http://localhost:")):
+            raise ValueError("JARVIS_BROWSER_CDP_URL must use a localhost-only endpoint.")
         if cdp_url:
-            if not cdp_url.startswith(("http://127.0.0.1:", "http://localhost:")):
-                raise ValueError("JARVIS_BROWSER_CDP_URL must use a localhost-only endpoint.")
-            self._browser = await self._playwright.chromium.connect_over_cdp(cdp_url)
-            self._context = self._browser.contexts[0] if self._browser.contexts else await self._browser.new_context()
-            self._mode = "visible-cloud-desktop"
+            try:
+                self._browser = await self._playwright.chromium.connect_over_cdp(cdp_url)
+                self._context = self._browser.contexts[0] if self._browser.contexts else await self._browser.new_context()
+                self._mode = "visible-cloud-desktop"
+            except Exception:
+                # The desktop may be stopped; keep the assistant browser usable headlessly.
+                self._browser = await self._playwright.chromium.launch(headless=True)
+                self._context = await self._browser.new_context(
+                    viewport={"width": 1440, "height": 900},
+                    java_script_enabled=True,
+                    accept_downloads=False,
+                )
+                self._mode = "headless-browser-fallback"
         else:
             self._browser = await self._playwright.chromium.launch(headless=True)
             self._context = await self._browser.new_context(

@@ -20,7 +20,7 @@ class ProgressiveWebAppTests(unittest.TestCase):
     def test_install_metadata_and_service_worker_registration_exist(self):
         self.assertIn('"display": "standalone"', self.source)
         self.assertIn('"name": "JARVIS CORE"', self.source)
-        self.assertIn('navigator.serviceWorker.register("/sw.js")', self.source)
+        self.assertIn("navigator.serviceWorker.register('/sw.js')", self.source)
 
     def test_service_worker_never_caches_api_responses(self):
         self.assertIn('url.pathname.startsWith("/api/")', self.source)

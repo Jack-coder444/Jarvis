@@ -107,7 +107,7 @@ class CloudBrowser:
         label = text.strip()
         if not label or len(label) > 200:
             raise ValueError("Enter the exact visible text of a link (up to 200 characters).")
-        if __import__("re").search(r"\\b(pay|purchase|checkout|order|delete|remove|submit|transfer|sign in|log out)\\b", label, __import__("re").I):
+        if __import__("re").search(r"\b(pay|purchase|checkout|order|delete|remove|submit|transfer|sign in|log out)\b", label, __import__("re").I):
             raise ValueError("This link may trigger a consequential action and is blocked.")
         async with self._lock:
             await self._ensure_started()
@@ -119,7 +119,7 @@ class CloudBrowser:
         field_label = label.strip()
         if not field_label or len(field_label) > 100 or len(value) > 1000:
             raise ValueError("Provide a field label and a value of at most 1,000 characters.")
-        if __import__("re").search(r"\\b(password|passcode|card|cvv|security code|ssn|social security|bank|account number|token|secret)\\b", field_label, __import__("re").I):
+        if __import__("re").search(r"\b(password|passcode|card|cvv|security code|ssn|social security|bank|account number|token|secret)\b", field_label, __import__("re").I):
             raise ValueError("Sensitive fields such as passwords and payment details are blocked.")
         async with self._lock:
             await self._ensure_started()

@@ -1,0 +1,19 @@
+services:
+  jarvis-desktop:
+    build:
+      context: ./desktop
+    container_name: jarvis-cloud-desktop
+    restart: unless-stopped
+    environment:
+      VNC_PASSWORD: ${JARVIS_DESKTOP_PASSWORD:?Set JARVIS_DESKTOP_PASSWORD in .env}
+    volumes:
+      - jarvis_desktop_profile:/config
+    ports:
+      - "6080:6080"
+      - "127.0.0.1:9222:9222"
+    shm_size: "1gb"
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  jarvis_desktop_profile:

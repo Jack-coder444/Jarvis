@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from config import settings
 from core.agent import JarvisAgent
 from core.cloud_browser import cloud_browser
+from core.workspace_files import workspace_files
 
 app = FastAPI(
     title="JARVIS CORE",
@@ -35,6 +36,11 @@ class RememberRequest(BaseModel):
 
 class BrowserOpenRequest(BaseModel):
     url: str = Field(min_length=8, max_length=2000)
+
+class WorkspaceWriteRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+    content: str = Field(max_length=1000000)
+    overwrite: bool = False
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -85,6 +91,32 @@ def save_memory(request: RememberRequest):
 @app.delete("/api/memory/{key}")
 def forget_memory(key: str):
     return {"deleted": agent.memory.forget(key)}
+
+
+@app.get("/api/files")
+def list_workspace_files(path: str = ""):
+    try:
+        return workspace_files.list(path)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/files/read")
+def read_workspace_file(path: str):
+    try:
+        return workspace_files.read(path)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/files/write")
+def write_workspace_file(request: WorkspaceWriteRequest):
+    try:
+        return workspace_files.write(request.path, request.content, overwrite=request.overwrite)
+    except FileExistsError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/browser/status")
@@ -322,6 +354,14 @@ footer{max-width:1440px;margin:0 auto;padding:0 24px 25px;color:#627b96;font-siz
 <textarea id="message" placeholder="Give JARVIS an instruction…" maxlength="12000"></textarea><div class="actions" style="justify-content:flex-start;margin:9px 0"><button class="primary" onclick="sendChat()">Send instruction</button><button onclick="speakLast()">Read response aloud</button><button class="danger" onclick="stopSpeech()">Stop audio</button></div><div class="chat-answer" id="answer" aria-live="polite"></div><div class="chat-meta"><span id="chatStatus">Conversation ready</span><span>JARVIS CORE</span></div></div></div>
 </section>
 <aside class="right">
+<section class="panel" id="filesWindow"><div class="panel-head">Workspace files <span class="pill">SANDBOXED</span></div><div class="panel-body">
+<div class="note">Text files in JARVIS's dedicated workspace folder. Files outside this folder and hidden files are blocked.</div>
+<div id="fileList" class="memory-list" style="max-height:150px;margin:10px 0">Loading workspace…</div>
+<input id="filePath" placeholder="notes/ideas.md" aria-label="Workspace file path">
+<textarea id="fileContent" placeholder="Open a file or write new content…" style="margin-top:8px;min-height:150px"></textarea>
+<div class="actions" style="justify-content:flex-start;margin:9px 0">
+<button onclick="loadWorkspaceFiles()">Refresh</button><button onclick="readWorkspaceFile()">Open</button><button class="primary" onclick="saveWorkspaceFile()">Save file</button>
+</div><div id="fileStatus" class="note" aria-live="polite">Workspace ready.</div></div></section>
 <section class="panel" id="browserWindow"><div class="panel-head">Cloud browser <span class="pill" id="browserPill">ISOLATED</span></div><div class="panel-body">
 <div class="note">A headless browser running inside this Codespace. Navigation and read-only inspection only; no sign-in, clicking, purchases or downloads.</div>
 <input id="browserUrl" type="url" placeholder="https://example.com" style="margin-top:10px">
@@ -337,12 +377,14 @@ footer{max-width:1440px;margin:0 auto;padding:0 24px 25px;color:#627b96;font-siz
 <nav id="desktopDock" aria-label="JARVIS desktop workspaces">
 <button data-start onclick="toggleStartMenu()">⊞ Start</button>
 <button class="active" onclick="launchWindow('assistantWindow',this)">✧ Assistant</button>
+<button onclick="launchWindow('filesWindow',this)">▧ Files</button>
 <button onclick="launchWindow('browserWindow',this)">⌘ Browser</button>
 <button onclick="launchWindow('memoryWindow',this)">▤ Memory</button>
 <button onclick="launchWindow('systemWindow',this)">◈ System</button>
 </nav>
 <section id="startMenu" aria-label="JARVIS application launcher"><div class="start-title"><span>JARVIS APPLICATIONS</span><button onclick="toggleStartMenu()" aria-label="Close menu">×</button></div><div class="start-grid">
-<button onclick="launchWindow('assistantWindow')"><span>✧</span><span>Assistant</span></button><button onclick="launchWindow('browserWindow')"><span>⌘</span><span>Cloud browser</span></button><button onclick="launchWindow('memoryWindow')"><span>▤</span><span>Memory</span></button><button onclick="launchWindow('systemWindow')"><span>◈</span><span>System monitor</span></button></div><div class="note" style="padding:12px 7px 3px">JARVIS CORE · Workspace environment</div></section>
+<button onclick="launchWindow('assistantWindow')"><span>✧</span><span>Assistant</span></button><button onclick="launchWindow('filesWindow')"><span>▧</span><span>Workspace files</span></button>
+ <button onclick="launchWindow('browserWindow')"><span>⌘</span><span>Cloud browser</span></button><button onclick="launchWindow('memoryWindow')"><span>▤</span><span>Memory</span></button><button onclick="launchWindow('systemWindow')"><span>◈</span><span>System monitor</span></button></div><div class="note" style="padding:12px 7px 3px">JARVIS CORE · Workspace environment</div></section>
 <footer><span>JARVIS CORE · FREE-FIRST DEVELOPMENT BUILD</span><span>Private workspace · Credentials remain server-side</span></footer>
 <script>
 const $=id=>document.getElementById(id);let browserRecognition=null;let lastAnswer='',voiceSocket=null,micStream=null,audioContext=null,processor=null,voiceActive=false,nextPlayTime=0;
@@ -355,9 +397,12 @@ function installWindowControls(){document.querySelectorAll('main .panel').forEac
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('startMenu').classList.remove('open');if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();toggleStartMenu();}});
 function openWorkspace(id,button){const target=$(id);if(!target)return;target.scrollIntoView({behavior:'smooth',block:'center'});document.querySelectorAll('#desktopDock button').forEach(b=>b.classList.remove('active'));if(button)button.classList.add('active');target.classList.add('window-focus');setTimeout(()=>target.classList.remove('window-focus'),1100);}
 function setState(state,caption){$('coreState').textContent=state;$('coreCaption').textContent=caption;document.body.classList.toggle('listening',state==='Listening');document.body.classList.toggle('speaking',state==='JARVIS speaking');}
-function clock(){ $('clock').textContent=new Date().toLocaleTimeString([], {hour12:false});}clock();setInterval(clock,1000);installWindowControls();
+function clock(){ $('clock').textContent=new Date().toLocaleTimeString([], {hour12:false});}clock();setInterval(clock,1000);installWindowControls();loadWorkspaceFiles();
 async function refreshStatus(){try{const r=await fetch('/api/status'),d=await r.json();$('connection').textContent='CONNECTED';$('provider').textContent=d.provider||'Ready on first request';$('model').textContent=d.model||'Configured';$('factCount').textContent=d.saved_facts??0;$('voiceEngine').textContent=d.live_voice?'Gemini Live + fallback':'Browser fallback';$('voiceNote').textContent=d.live_voice?'Live voice enabled. Microphone audio is sent to Google Gemini for processing.':'Add GEMINI_API_KEY to the private .env file to enable Gemini Live.';const b=await fetch('/api/browser/status').then(x=>x.json());$('browserStatus').textContent=b.running?'Active':'Standby';}catch(e){$('connection').textContent='OFFLINE';}}
-async function sendChat(){const message=$('message').value.trim();if(!message)return;$('chatStatus').textContent='Processing…';$('answer').textContent='';try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Request failed');lastAnswer=d.answer;$('answer').textContent=lastAnswer;$('chatStatus').textContent='Response received';refreshStatus();}catch(e){$('answer').textContent=e.message;$('chatStatus').textContent='Request failed';}}
+async async function loadWorkspaceFiles(path=''){try{const d=await fetch('/api/files?path='+encodeURIComponent(path)).then(r=>r.json());if(!d.items)throw Error(d.detail||'Could not list workspace');const list=$('fileList');list.textContent='';if(path){const up=document.createElement('button');up.textContent='↑ Parent folder';up.addEventListener('click',()=>loadWorkspaceFiles(path.split('/').slice(0,-1).join('/')));list.append(up);}d.items.forEach(item=>{const row=document.createElement('div');row.style.padding='5px 0';const btn=document.createElement('button');btn.textContent=(item.type==='directory'?'▸ ':'▤ ')+item.name;btn.style.width='100%';btn.style.textAlign='left';btn.addEventListener('click',()=>{if(item.type==='directory')loadWorkspaceFiles(item.path);else{$('filePath').value=item.path;readWorkspaceFile();}});row.append(btn);list.append(row);});if(!d.items.length)list.textContent='This folder is empty.';$('fileStatus').textContent='Folder: workspace/'+(path||'');}catch(e){$('fileStatus').textContent=e.message;}}
+async function readWorkspaceFile(){const path=$('filePath').value.trim();if(!path)return;$('fileStatus').textContent='Opening…';try{const r=await fetch('/api/files/read?path='+encodeURIComponent(path));const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not open file');$('fileContent').value=d.content;$('fileStatus').textContent='Opened '+d.path+' · '+d.size+' bytes';}catch(e){$('fileStatus').textContent=e.message;}}
+async function saveWorkspaceFile(){const path=$('filePath').value.trim();if(!path)return;$('fileStatus').textContent='Saving…';try{let r=await fetch('/api/files/write',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path,content:$('fileContent').value,overwrite:false})});let d=await r.json();if(r.status===409){if(!confirm('This file already exists. Replace it?'))throw Error('Save cancelled.');r=await fetch('/api/files/write',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path,content:$('fileContent').value,overwrite:true})});d=await r.json();}if(!r.ok)throw Error(d.detail||'Could not save file');$('fileStatus').textContent='Saved '+d.path+' · '+d.size+' bytes';loadWorkspaceFiles(path.split('/').slice(0,-1).join('/'));}catch(e){$('fileStatus').textContent=e.message;}}
+function sendChat(){const message=$('message').value.trim();if(!message)return;$('chatStatus').textContent='Processing…';$('answer').textContent='';try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Request failed');lastAnswer=d.answer;$('answer').textContent=lastAnswer;$('chatStatus').textContent='Response received';refreshStatus();}catch(e){$('answer').textContent=e.message;$('chatStatus').textContent='Request failed';}}
 $('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))sendChat();});
 async function saveMemory(){const key=$('memoryKey').value.trim(),value=$('memoryValue').value.trim();if(!key||!value)return;const r=await fetch('/api/memory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,value})});const d=await r.json();$('memoryList').textContent=d.message||d.detail||'Saved';$('memoryValue').value='';loadMemory();}
 async function loadMemory(){try{const d=await fetch('/api/memory').then(r=>r.json());$('memoryList').textContent=Object.keys(d.facts||{}).length?Object.entries(d.facts).map(([k,v])=>k+': '+v).join('\n'):'No saved facts';$('factCount').textContent=Object.keys(d.facts||{}).length;}catch(e){$('memoryList').textContent=e.message;}}

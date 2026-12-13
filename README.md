@@ -104,11 +104,16 @@ The dashboard includes a Progressive Web App manifest, app icon and service work
 
 The installed app is a shortcut and standalone web-app shell, not a separate operating system. The Codespace and dashboard server must still be running for AI, memory, browser and voice features to work. The service worker caches only the dashboard shell; it deliberately does not cache API responses or private memory.
 
-## Browser preview
+## Browser controls
 
-The dashboard's Cloud Browser panel can open a public website, display a screenshot and extract visible page text. It rejects localhost/private-network destinations and blocks private destinations for browser requests.
+The dashboard's Cloud Browser app can open a public website, display a screenshot and extract visible page text. It can also open ordinary HTTP/HTTPS links and fill labelled text, search or URL fields. It blocks common consequential link labels and sensitive field labels, and it never submits forms. Private/local network destinations, embedded credentials, password/payment fields and unsupported input types are blocked. These guardrails reduce risk but do not guarantee every public link is harmless.
 
-This first version is deliberately read-only. It cannot sign into accounts, click buttons, fill forms, purchase items, send messages, download files or run shell commands. Do not use it for sensitive accounts or private data. It runs in the Codespace and stops when the process/environment stops.
+From chat, use explicit commands such as:
+- `open website https://example.com`
+- `click link "Documentation"`
+- `fill field "Search" with "JARVIS"`
+
+If the optional Linux desktop container is running, Playwright can attach to its visible Chromium session using a localhost-only DevTools endpoint. Otherwise it launches an isolated headless browser. It does not provide arbitrary OS control, unrestricted clicking, downloads or autonomous computer use. Do not use it for banking, primary email, password managers or other sensitive accounts.
 
 ## API endpoints
 
@@ -122,7 +127,13 @@ This first version is deliberately read-only. It cannot sign into accounts, clic
 - `/api/voice/live` — Gemini Live WebSocket (also accepts a trailing slash)
 - `/api/browser/status` — browser status
 - `/api/browser/open` — navigate and inspect a public page
+- `/api/browser/click-link` — open an ordinary labelled link subject to safety checks
+- `/api/browser/fill-field` — fill a labelled text/search/URL field without submitting
 - `/api/browser/close` — close the browser session
+- `/api/files` and `/api/files/read` — list and read workspace text files
+- `/api/files/write` — create or replace a workspace text file
+- `/api/tools` and `/api/tools/run` — discover and run explicitly registered tools
+- `/api/tools/approve` and `/api/tools/reject` — handle pending approval requests
 
 ## Tests
 
@@ -130,7 +141,7 @@ This first version is deliberately read-only. It cannot sign into accounts, clic
 python -m unittest discover -s tests -v
 ```
 
-The current suite contains 57 tests. GitHub Actions runs the Python tests and validates/builds the Linux desktop container.
+The current suite contains 61 tests. GitHub Actions runs the Python tests and validates/builds the Linux desktop container.
 
 ## Memory and privacy
 

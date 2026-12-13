@@ -2,14 +2,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PYTHON="python3"
-if [ -x .venv/bin/python ]; then
-  PYTHON=".venv/bin/python"
+if [ ! -x .venv/bin/python ]; then
+  python3 -m venv .venv
 fi
+PYTHON=".venv/bin/python"
 
 if ! "$PYTHON" -c "import uvicorn" >/dev/null 2>&1; then
-  echo "Python dependencies are missing. Install requirements.txt in the project environment first." >&2
-  exit 1
+  echo "Installing JARVIS dependencies…"
+  "$PYTHON" -m pip install --upgrade pip
+  "$PYTHON" -m pip install -r requirements.txt
 fi
 
 mkdir -p .jarvis

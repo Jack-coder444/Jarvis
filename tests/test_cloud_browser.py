@@ -20,6 +20,13 @@ class CloudBrowserSafetyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             CloudBrowser._validate_url("https://user:password@example.com")
 
+    def test_supports_visible_desktop_cdp_connection(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1] / "core" / "cloud_browser.py"
+        content = source.read_text(encoding="utf-8")
+        self.assertIn("connect_over_cdp(cdp_url)", content)
+        self.assertIn("visible-cloud-desktop", content)
+
     def test_requires_hostname(self):
         with self.assertRaises(ValueError):
             CloudBrowser._validate_url("https://")

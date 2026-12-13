@@ -11,16 +11,16 @@ A free-first personal AI assistant with Gemini/Groq provider fallback, SQLite me
   - `What is my favourite colour?`
   - `Forget my favourite colour.`
 - Dashboard controls to save and inspect named facts.
-- Custom JARVIS desktop-style dashboard with animated core visualiser, a workspace dock (Assistant, Browser, Memory, System), status telemetry, chat and memory panels.
+- JARVIS desktop shell with a Start menu, application launcher, movable/minimisable windows, taskbar dock, settings, four themes and reduced-motion mode.
 - Installable Progressive Web App shell with a standalone home-screen experience, app icon and offline-cached dashboard shell. API responses are deliberately never cached.
 - Gemini Live real-time voice bridge. The API key stays on the server; browser microphone audio is proxied over a WebSocket. Free-tier availability and quotas depend on Google.
 - Browser speech-recognition and speech-synthesis fallback when Gemini Live/WebSocket is unavailable (browser support varies).
-- Optional Playwright headless browser session with explicit navigation, page text and screenshot preview. It is not yet an autonomous computer-use agent.
-- Starter task plans.
+- Playwright browser controller with public-page navigation, screenshots, safe link navigation and labelled text/search/URL field filling. It blocks common consequential link labels and sensitive field types; it never submits forms.
+- Task planner app and proposed task plans.
 - Safe built-in tools: UTC time and arithmetic-only calculator.
-- Tool registry supports approval gates for future consequential actions.
-- FastAPI endpoints for chat, status, plans, health, memory, live voice and browser preview.
-- Unit tests for memory, planning, tool safety and browser URL validation.
+- Tool registry supports explicit approval/rejection gates for consequential actions.
+- FastAPI APIs for chat, status, plans, health, memory, live voice, tools, workspace files and browser control.
+- Automated unit and API integration tests, including workspace path safety, desktop UI contracts, PWA routes and browser restrictions.
 - GitHub Actions workflow runs the unit tests on pushes and pull requests.
 
 ## Requirements
@@ -44,7 +44,7 @@ Add your API keys to `.env`. Never commit this file. For Gemini Live, the same `
 bash scripts/install_browser.sh
 ```
 
-This installs Playwright and Chromium. The browser runs inside the current Codespace and is temporary. See [cloud/README.md](cloud/README.md) for the separate Oracle + Kasm persistent desktop plan.
+This installs Playwright and Chromium for the browser controller. For a visual Linux desktop, use the Docker Compose setup below. See [cloud/README.md](cloud/README.md) for the persistent VM/Kasm option and free-tier caveats.
 
 ## Run
 
@@ -130,7 +130,7 @@ This first version is deliberately read-only. It cannot sign into accounts, clic
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions also runs the test suite when code is pushed to the development branch or a pull request is opened.
+The current suite contains 57 tests. GitHub Actions runs the Python tests and validates/builds the Linux desktop container.
 
 ## Memory and privacy
 
@@ -138,6 +138,6 @@ The SQLite database is stored under `memory/jarvis.db` and is git-ignored. Conve
 
 ## Safety and limitations
 
-Only explicitly registered tools can run. Tools marked `requires_approval=True` return a pending approval request rather than executing. No arbitrary shell execution, purchases, sending messages, account changes or destructive actions are enabled. The cloud browser currently provides user-initiated navigation and read-only inspection only; it is not yet controlled autonomously by the AI. The persistent cloud desktop requires a separately provisioned VM; setup notes are in [cloud/README.md](cloud/README.md).
+Only explicitly registered tools can run. Tools marked `requires_approval=True` return a pending approval request rather than executing. No arbitrary shell execution, purchases, sending messages, account changes or destructive actions are enabled. The cloud browser currently provides user-initiated navigation and read-only inspection only; it is not yet controlled autonomously by the AI. The Codespaces Linux desktop is temporary and stops with the Codespace. A persistent cloud desktop requires a separately provisioned VM; setup notes and Kasm alternatives are in [cloud/README.md](cloud/README.md).
 
 Free tiers are limited and can change. Never enable paid usage or expose credentials without reviewing the provider's terms and setting spending controls.

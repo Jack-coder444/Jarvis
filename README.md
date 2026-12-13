@@ -141,7 +141,7 @@ If the optional Linux desktop container is running, Playwright can attach to its
 python -m unittest discover -s tests -v
 ```
 
-The current suite contains 61 tests. GitHub Actions runs the Python tests and validates/builds the Linux desktop container.
+The current suite contains 62 tests. GitHub Actions runs the Python tests and validates/builds the Linux desktop container.
 
 ## Memory and privacy
 

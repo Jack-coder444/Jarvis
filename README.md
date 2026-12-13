@@ -70,6 +70,12 @@ The free Gemini API tier has usage quotas and its free-tier content may be used 
 
 Microphone access generally requires HTTPS or localhost. Codespaces forwarded ports provide HTTPS. Browser speech recognition availability varies by browser and device; some implementations send audio to the browser vendor's speech service.
 
+## JARVIS desktop shell
+
+The dashboard now includes a desktop-style application launcher and movable windows. Use the **Start** button to launch Assistant, Cloud Browser, Memory or System Monitor. Window title bars can be dragged, and each window has minimise and close controls. On desktop, use Ctrl/Cmd + K to open the application launcher. The layout adapts to mobile screens.
+
+This is a browser-based desktop shell running inside the JARVIS web app; it is not a replacement operating system or a persistent remote VM. Its apps use the existing JARVIS API and remain subject to the documented server, provider and browser limitations.
+
 ## Install JARVIS as an app
 
 The dashboard includes a Progressive Web App manifest, app icon and service worker. In a supported browser, use the browser's **Install app** option. On iPhone/iPad, open the dashboard in Safari, tap **Share**, then **Add to Home Screen**.

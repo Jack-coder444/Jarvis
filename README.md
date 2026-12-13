@@ -16,7 +16,7 @@ A free-first personal AI assistant with Gemini/Groq provider fallback, SQLite me
 - Gemini Live real-time voice bridge. The API key stays on the server; browser microphone audio is proxied over a WebSocket. Free-tier availability and quotas depend on Google.
 - Browser speech-recognition and speech-synthesis fallback when Gemini Live/WebSocket is unavailable (browser support varies).
 - Playwright browser controller with public-page navigation, screenshots, safe link navigation and labelled text/search/URL field filling. It blocks common consequential link labels and sensitive field types; it never submits forms.
-- Task planner app and proposed task plans.
+- Task planner app with AI-generated ordered steps when a provider is configured, and a deterministic starter-plan fallback when offline.
 - Safe built-in tools: UTC time and arithmetic-only calculator.
 - Tool registry supports explicit approval/rejection gates for consequential actions.
 - FastAPI APIs for chat, status, plans, health, memory, live voice, tools, workspace files and browser control.

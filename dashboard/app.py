@@ -49,6 +49,14 @@ class RememberRequest(BaseModel):
 class BrowserOpenRequest(BaseModel):
     url: str = Field(min_length=8, max_length=2000)
 
+class BrowserClickRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=200)
+
+
+class BrowserFillRequest(BaseModel):
+    label: str = Field(min_length=1, max_length=100)
+    value: str = Field(max_length=1000)
+
 class WorkspaceWriteRequest(BaseModel):
     path: str = Field(min_length=1, max_length=500)
     content: str = Field(max_length=1000000)
@@ -185,6 +193,26 @@ async def browser_open(request: BrowserOpenRequest):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Browser navigation failed: {exc}") from exc
+
+
+@app.post("/api/browser/click-link")
+async def browser_click_link(request: BrowserClickRequest):
+    try:
+        return await cloud_browser.click_link(request.text)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Browser link navigation failed: {exc}") from exc
+
+
+@app.post("/api/browser/fill-field")
+async def browser_fill_field(request: BrowserFillRequest):
+    try:
+        return await cloud_browser.fill_field(request.label, request.value)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Browser field fill failed: {exc}") from exc
 
 
 @app.post("/api/browser/close")
@@ -453,6 +481,11 @@ body[data-motion="reduced"] *,body[data-motion="reduced"] *:before,body[data-mot
 <div class="note">A sandboxed Chromium browser. When the optional Linux desktop is running, JARVIS can inspect the same visible browser session; otherwise it uses a headless browser. This prototype is read-only and does not submit forms or make purchases.</div>
 <input id="browserUrl" type="url" placeholder="https://example.com" style="margin-top:10px">
 <div class="actions" style="justify-content:flex-start;margin:9px 0"><button class="primary" onclick="openBrowser()">Open website</button><button onclick="closeBrowser()">Close</button></div>
+<input id="browserLinkText" placeholder="Exact link text to open" aria-label="Exact link text" style="margin-top:8px">
+<button onclick="clickBrowserLink()" style="margin-top:7px">Open safe link</button>
+<input id="browserFieldLabel" placeholder="Label of text field" aria-label="Field label" style="margin-top:8px">
+<input id="browserFieldValue" placeholder="Text to enter (not passwords)" aria-label="Text to enter" style="margin-top:7px">
+<button onclick="fillBrowserField()" style="margin-top:7px">Fill field (no submit)</button>
 <img id="browserShot" class="browser-shot" alt="Cloud browser screenshot"><div id="browserTitle" class="note"></div><div id="browserText" class="browser-text"></div></div></section>
 <section class="panel"><div class="panel-head">Task operations</div><div class="panel-body">
 <div class="task-item"><div class="eyebrow">Execution policy</div><strong>Approval first</strong><div class="note">Consequential actions remain disabled until explicit safeguards are added.</div></div>
@@ -499,7 +532,10 @@ function sendChat(){const message=$('message').value.trim();if(!message)return;$
 $('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))sendChat();});
 async function saveMemory(){const key=$('memoryKey').value.trim(),value=$('memoryValue').value.trim();if(!key||!value)return;const r=await fetch('/api/memory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,value})});const d=await r.json();$('memoryList').textContent=d.message||d.detail||'Saved';$('memoryValue').value='';loadMemory();}
 async function loadMemory(){try{const d=await fetch('/api/memory').then(r=>r.json());$('memoryList').textContent=Object.keys(d.facts||{}).length?Object.entries(d.facts).map(([k,v])=>k+': '+v).join('\n'):'No saved facts';$('factCount').textContent=Object.keys(d.facts||{}).length;}catch(e){$('memoryList').textContent=e.message;}}
-async function openBrowser(){const url=$('browserUrl').value.trim();if(!url)return;$('browserTitle').textContent='Opening website…';try{const r=await fetch('/api/browser/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Browser unavailable');$('browserShot').src='data:image/jpeg;base64,'+d.screenshot;$('browserShot').style.display='block';$('browserTitle').textContent=d.title+' · HTTP '+(d.status_code??'—');$('browserText').textContent=d.text;$('browserUrl').value=d.url;$('browserStatus').textContent='Active';const pageText=(d.title+' '+d.text).toLowerCase();if(/captcha|unusual traffic|verify you are human|robot check|automated quer/.test(pageText))$('browserTitle').textContent+=' · Human verification required — open this site in your normal browser to complete it.';}catch(e){$('browserTitle').textContent='Browser could not open this page: '+e.message+' Try another permitted public website or open it in your normal browser.';}}
+function showBrowserResult(d){$('browserShot').src='data:image/jpeg;base64,'+d.screenshot;$('browserShot').style.display='block';$('browserTitle').textContent=d.title+' · '+(d.mode||'browser')+' · HTTP '+(d.status_code??'—');$('browserText').textContent=d.text;$('browserUrl').value=d.url;$('browserStatus').textContent=d.mode==='visible-cloud-desktop'?'Visible desktop':'Active';}
+async function clickBrowserLink(){const text=$('browserLinkText').value.trim();if(!text)return;try{$('browserTitle').textContent='Opening link…';const r=await fetch('/api/browser/click-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Link navigation failed');showBrowserResult(d);}catch(e){$('browserTitle').textContent=e.message;}}
+async function fillBrowserField(){const label=$('browserFieldLabel').value.trim(),value=$('browserFieldValue').value;if(!label)return;try{$('browserTitle').textContent='Filling field…';const r=await fetch('/api/browser/fill-field',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label,value})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Field fill failed');showBrowserResult(d);$('browserFieldValue').value='';}catch(e){$('browserTitle').textContent=e.message;}}
+async function openBrowser(){const url=$('browserUrl').value.trim();if(!url)return;$('browserTitle').textContent='Opening website…';try{const r=await fetch('/api/browser/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Browser unavailable');showBrowserResult(d);const pageText=(d.title+' '+d.text).toLowerCase();if(/captcha|unusual traffic|verify you are human|robot check|automated quer/.test(pageText))$('browserTitle').textContent+=' · Human verification required — open this site in your normal browser to complete it.';}catch(e){$('browserTitle').textContent='Browser could not open this page: '+e.message+' Try another permitted public website or open it in your normal browser.';}}
 async function closeBrowser(){await fetch('/api/browser/close',{method:'POST'});$('browserShot').style.display='none';$('browserTitle').textContent='Browser session closed.';$('browserText').textContent='';$('browserStatus').textContent='Standby';}
 function bytesToBase64(bytes){let binary='';const chunk=0x8000;for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));return btoa(binary);}
 function downsampleTo16k(floatData,sourceRate){const ratio=sourceRate/16000;const length=Math.floor(floatData.length/ratio);const out=new Int16Array(length);for(let i=0;i<length;i++){let start=Math.floor(i*ratio),end=Math.floor((i+1)*ratio),sum=0;for(let j=start;j<end;j++)sum+=floatData[j];let sample=sum/Math.max(1,end-start);sample=Math.max(-1,Math.min(1,sample));out[i]=sample<0?sample*32768:sample*32767;}return new Uint8Array(out.buffer);}

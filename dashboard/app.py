@@ -90,9 +90,13 @@ def status():
 
 
 @app.post("/api/chat")
-def chat(request: ChatRequest):
+async def chat(request: ChatRequest):
     try:
-        return {"answer": agent.respond(request.message)}
+        browser_result = await agent.browser_command(request.message, cloud_browser)
+        if browser_result is not None:
+            return browser_result
+        answer = await asyncio.to_thread(agent.respond, request.message)
+        return {"answer": answer}
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Assistant unavailable: {exc}") from exc
 
@@ -528,7 +532,7 @@ async function createPlan(){const goal=$('planGoal').value.trim();if(!goal)retur
 async function loadWorkspaceFiles(path=''){try{const d=await fetch('/api/files?path='+encodeURIComponent(path)).then(r=>r.json());if(!d.items)throw Error(d.detail||'Could not list workspace');const list=$('fileList');list.textContent='';if(path){const up=document.createElement('button');up.textContent='↑ Parent folder';up.addEventListener('click',()=>loadWorkspaceFiles(path.split('/').slice(0,-1).join('/')));list.append(up);}d.items.forEach(item=>{const row=document.createElement('div');row.style.padding='5px 0';const btn=document.createElement('button');btn.textContent=(item.type==='directory'?'▸ ':'▤ ')+item.name;btn.style.width='100%';btn.style.textAlign='left';btn.addEventListener('click',()=>{if(item.type==='directory')loadWorkspaceFiles(item.path);else{$('filePath').value=item.path;readWorkspaceFile();}});row.append(btn);list.append(row);});if(!d.items.length)list.textContent='This folder is empty.';$('fileStatus').textContent='Folder: workspace/'+(path||'');}catch(e){$('fileStatus').textContent=e.message;}}
 async function readWorkspaceFile(){const path=$('filePath').value.trim();if(!path)return;$('fileStatus').textContent='Opening…';try{const r=await fetch('/api/files/read?path='+encodeURIComponent(path));const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not open file');$('fileContent').value=d.content;$('fileStatus').textContent='Opened '+d.path+' · '+d.size+' bytes';}catch(e){$('fileStatus').textContent=e.message;}}
 async function saveWorkspaceFile(){const path=$('filePath').value.trim();if(!path)return;$('fileStatus').textContent='Saving…';try{let r=await fetch('/api/files/write',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path,content:$('fileContent').value,overwrite:false})});let d=await r.json();if(r.status===409){if(!confirm('This file already exists. Replace it?'))throw Error('Save cancelled.');r=await fetch('/api/files/write',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path,content:$('fileContent').value,overwrite:true})});d=await r.json();}if(!r.ok)throw Error(d.detail||'Could not save file');$('fileStatus').textContent='Saved '+d.path+' · '+d.size+' bytes';loadWorkspaceFiles(path.split('/').slice(0,-1).join('/'));}catch(e){$('fileStatus').textContent=e.message;}}
-function sendChat(){const message=$('message').value.trim();if(!message)return;$('chatStatus').textContent='Processing…';$('answer').textContent='';try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Request failed');lastAnswer=d.answer;$('answer').textContent=lastAnswer;$('chatStatus').textContent='Response received';refreshStatus();}catch(e){$('answer').textContent=e.message;$('chatStatus').textContent='Request failed';}}
+function sendChat(){const message=$('message').value.trim();if(!message)return;$('chatStatus').textContent='Processing…';$('answer').textContent='';try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Request failed');lastAnswer=d.answer;$('answer').textContent=lastAnswer;if(d.browser)showBrowserResult(d.browser);$('chatStatus').textContent='Response received';refreshStatus();}catch(e){$('answer').textContent=e.message;$('chatStatus').textContent='Request failed';}}
 $('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))sendChat();});
 async function saveMemory(){const key=$('memoryKey').value.trim(),value=$('memoryValue').value.trim();if(!key||!value)return;const r=await fetch('/api/memory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,value})});const d=await r.json();$('memoryList').textContent=d.message||d.detail||'Saved';$('memoryValue').value='';loadMemory();}
 async function loadMemory(){try{const d=await fetch('/api/memory').then(r=>r.json());$('memoryList').textContent=Object.keys(d.facts||{}).length?Object.entries(d.facts).map(([k,v])=>k+': '+v).join('\n'):'No saved facts';$('factCount').textContent=Object.keys(d.facts||{}).length;}catch(e){$('memoryList').textContent=e.message;}}

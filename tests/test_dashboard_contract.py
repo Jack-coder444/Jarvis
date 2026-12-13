@@ -52,6 +52,12 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn("launchWindow('planWindow')", self.source)
         self.assertIn("fetch('/api/plan'", self.source)
 
+    def test_pending_approval_inbox_is_available(self):
+        self.assertIn('@app.get("/api/tools/pending")', self.source)
+        self.assertIn('id="approvalsWindow"', self.source)
+        self.assertIn("function loadApprovals()", self.source)
+        self.assertIn("function decideApproval(id,action)", self.source)
+
     def test_safe_tool_and_approval_api_routes_exist(self):
         self.assertIn('@app.get("/api/tools")', self.source)
         self.assertIn('@app.post("/api/tools/run")', self.source)

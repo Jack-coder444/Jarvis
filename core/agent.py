@@ -79,6 +79,29 @@ class JarvisAgent:
         self._save_exchange(text, answer)
         return answer
 
+    async def browser_command(self, user_text: str, browser):
+        """Execute only explicit, narrowly-scoped browser commands from the user."""
+        text = user_text.strip()
+        open_match = re.match(r"^open (?:the )?(?:website|url)\\s+(https?://\\S+)$", text, re.I)
+        click_match = re.match(r"""^click (?:the )?link ["'](.{1,200})["']$""", text, re.I)
+        fill_match = re.match(r"""^fill (?:the )?field ["'](.{1,100})["'] with ["'](.*?)["']$""", text, re.I)
+        result = None
+        if open_match:
+            result = await browser.open(open_match.group(1))
+        elif click_match:
+            result = await browser.click_link(click_match.group(1))
+        elif fill_match:
+            result = await browser.fill_field(fill_match.group(1), fill_match.group(2))
+        if result is None:
+            return None
+        answer = (
+            f"Browser action complete: {result.get('title') or 'Page updated'} "
+            f"({result.get('url', 'current page')}).\n"
+            + str(result.get("text", ""))[:1200]
+        )
+        self._save_exchange(text, answer)
+        return {"answer": answer, "browser": result}
+
     def _save_exchange(self, user_text: str, answer: str) -> None:
         self.memory.add_message("user", user_text)
         self.memory.add_message("assistant", answer)

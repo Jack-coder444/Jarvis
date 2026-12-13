@@ -13,10 +13,12 @@ class JarvisBrain:
             api_key=settings.GROQ_API_KEY,
             base_url="https://api.groq.com/openai/v1"
         ) if settings.GROQ_API_KEY else None
-        if not self.gemini and not self.groq:
-            raise ValueError("No AI providers configured. Add GEMINI_API_KEY and/or GROQ_API_KEY to .env")
         self.active_provider = None
         self.active_model = None
+
+    @property
+    def is_configured(self):
+        return bool(self.gemini or self.groq)
 
     def respond(self, conversation):
         gemini_history = []

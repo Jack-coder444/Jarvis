@@ -46,6 +46,12 @@ class ToolRegistry:
                     "tool": name, "arguments": arguments}
         return {"status": "success", "result": tool.handler(**arguments)}
 
+    def pending_approvals(self) -> list[dict[str, Any]]:
+        return [
+            {"approval_id": approval_id, "tool": tool.name, "arguments": arguments}
+            for approval_id, (tool, arguments) in self._pending.items()
+        ]
+
     def approve(self, approval_id: str) -> dict[str, Any]:
         pending = self._pending.pop(approval_id, None)
         if not pending:

@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import ipaddress
+import os
 import socket
 from urllib.parse import urlparse
 
@@ -18,6 +19,7 @@ class CloudBrowser:
         self._browser = None
         self._context = None
         self._page = None
+        self._mode = "stopped"
         self._lock = asyncio.Lock()
 
     @staticmethod
@@ -49,12 +51,21 @@ class CloudBrowser:
         except ImportError as exc:
             raise ImportError("Install Playwright with 'pip install -r requirements.txt' and 'playwright install chromium'.") from exc
         self._playwright = await async_playwright().start()
-        self._browser = await self._playwright.chromium.launch(headless=True)
-        self._context = await self._browser.new_context(
-            viewport={"width": 1440, "height": 900},
-            java_script_enabled=True,
-            accept_downloads=False,
-        )
+        cdp_url = os.getenv("JARVIS_BROWSER_CDP_URL", "").strip()
+        if cdp_url:
+            if not cdp_url.startswith(("http://127.0.0.1:", "http://localhost:")):
+                raise ValueError("JARVIS_BROWSER_CDP_URL must use a localhost-only endpoint.")
+            self._browser = await self._playwright.chromium.connect_over_cdp(cdp_url)
+            self._context = self._browser.contexts[0] if self._browser.contexts else await self._browser.new_context()
+            self._mode = "visible-cloud-desktop"
+        else:
+            self._browser = await self._playwright.chromium.launch(headless=True)
+            self._context = await self._browser.new_context(
+                viewport={"width": 1440, "height": 900},
+                java_script_enabled=True,
+                accept_downloads=False,
+            )
+            self._mode = "headless-browser"
 
         async def guard_request(route):
             try:
@@ -64,7 +75,8 @@ class CloudBrowser:
                 await route.abort()
 
         await self._context.route("**/*", guard_request)
-        self._page = await self._context.new_page()
+        pages = self._context.pages
+        self._page = pages[0] if pages else await self._context.new_page()
         self._page.set_default_timeout(15000)
 
     async def open(self, url: str) -> dict:
@@ -83,6 +95,7 @@ class CloudBrowser:
             text = (await self._page.locator("body").inner_text())[:6000]
             return {
                 "ok": True,
+                "mode": self._mode,
                 "url": page_url,
                 "title": title[:300],
                 "status_code": response.status if response else None,
@@ -92,9 +105,10 @@ class CloudBrowser:
 
     async def status(self) -> dict:
         if not self._page or self._page.is_closed():
-            return {"running": False}
+            return {"running": False, "mode": self._mode}
         return {
             "running": True,
+            "mode": self._mode,
             "url": self._page.url,
             "title": (await self._page.title())[:300],
         }
@@ -106,6 +120,7 @@ class CloudBrowser:
             if self._playwright:
                 await self._playwright.stop()
             self._playwright = self._browser = self._context = self._page = None
+            self._mode = "stopped"
 
 
 cloud_browser = CloudBrowser()

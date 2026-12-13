@@ -5,7 +5,7 @@ import asyncio
 import base64
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from config import settings
@@ -19,6 +19,18 @@ app = FastAPI(
     description="Free-first personal AI assistant with voice and isolated browser prototype",
 )
 agent = JarvisAgent()
+
+
+@app.middleware("http")
+async def protect_state_changing_requests(request, call_next):
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        origin = request.headers.get("origin")
+        host = request.headers.get("host")
+        if origin and host:
+            from urllib.parse import urlparse
+            if urlparse(origin).netloc.lower() != host.lower():
+                return JSONResponse({"detail": "Cross-origin state changes are blocked."}, status_code=403)
+    return await call_next(request)
 
 
 class ChatRequest(BaseModel):
@@ -200,6 +212,13 @@ def live_voice_http_help():
 @app.websocket("/api/voice/live")
 async def live_voice(websocket: WebSocket):
     """Proxy PCM audio to Gemini Live without exposing the API key to the browser."""
+    origin = websocket.headers.get("origin")
+    host = websocket.headers.get("host")
+    if origin and host:
+        from urllib.parse import urlparse
+        if urlparse(origin).netloc.lower() != host.lower():
+            await websocket.close(code=1008)
+            return
     await websocket.accept()
     if not settings.GEMINI_API_KEY:
         await websocket.send_json({"type": "error", "message": "Add GEMINI_API_KEY to your private .env file."})
@@ -231,7 +250,18 @@ async def live_voice(websocket: WebSocket):
                 while True:
                     payload = await websocket.receive_json()
                     if payload.get("type") == "audio" and payload.get("data"):
-                        audio = base64.b64decode(payload["data"])
+                        encoded = payload["data"]
+                        if not isinstance(encoded, str) or len(encoded) > 180000:
+                            await websocket.send_json({"type": "error", "message": "Audio frame exceeds the allowed size."})
+                            continue
+                        try:
+                            audio = base64.b64decode(encoded, validate=True)
+                        except (ValueError, TypeError):
+                            await websocket.send_json({"type": "error", "message": "Invalid audio frame."})
+                            continue
+                        if len(audio) > 128000:
+                            await websocket.send_json({"type": "error", "message": "Audio frame exceeds the allowed size."})
+                            continue
                         await session.send_realtime_input(
                             media=types.Blob(data=audio, mime_type="audio/pcm;rate=16000")
                         )

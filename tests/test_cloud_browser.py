@@ -20,6 +20,22 @@ class CloudBrowserSafetyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             CloudBrowser._validate_url("https://user:password@example.com")
 
+    def test_blocks_consequential_link_labels(self):
+        import asyncio
+        from core.cloud_browser import CloudBrowser
+        browser = CloudBrowser()
+        with self.assertRaises(ValueError):
+            asyncio.run(browser.click_link("Checkout"))
+
+    def test_blocks_password_and_payment_fields(self):
+        import asyncio
+        from core.cloud_browser import CloudBrowser
+        browser = CloudBrowser()
+        with self.assertRaises(ValueError):
+            asyncio.run(browser.fill_field("Password", "secret"))
+        with self.assertRaises(ValueError):
+            asyncio.run(browser.fill_field("Card number", "1234"))
+
     def test_supports_visible_desktop_cdp_connection(self):
         from pathlib import Path
         source = Path(__file__).resolve().parents[1] / "core" / "cloud_browser.py"

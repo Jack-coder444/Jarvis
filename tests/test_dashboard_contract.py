@@ -53,6 +53,12 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('@app.post("/api/tools/approve")', self.source)
         self.assertIn('@app.post("/api/tools/reject")', self.source)
 
+    def test_safe_browser_interaction_routes_exist(self):
+        self.assertIn('@app.post("/api/browser/click-link")', self.source)
+        self.assertIn('@app.post("/api/browser/fill-field")', self.source)
+        self.assertIn("function clickBrowserLink()", self.source)
+        self.assertIn("function fillBrowserField()", self.source)
+
     def test_workspace_file_api_routes_exist(self):
         self.assertIn('@app.get("/api/files")', self.source)
         self.assertIn('@app.get("/api/files/read")', self.source)

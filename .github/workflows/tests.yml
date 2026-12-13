@@ -1,6 +1,7 @@
 name: JARVIS CORE tests
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main

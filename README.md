@@ -12,6 +12,7 @@ A free-first personal AI assistant with Gemini/Groq provider fallback, SQLite me
   - `Forget my favourite colour.`
 - Dashboard controls to save and inspect named facts.
 - Custom JARVIS desktop-style dashboard with animated core visualiser, a workspace dock (Assistant, Browser, Memory, System), status telemetry, chat and memory panels.
+- Installable Progressive Web App shell with a standalone home-screen experience, app icon and offline-cached dashboard shell. API responses are deliberately never cached.
 - Gemini Live real-time voice bridge. The API key stays on the server; browser microphone audio is proxied over a WebSocket. Free-tier availability and quotas depend on Google.
 - Browser speech-recognition and speech-synthesis fallback when Gemini Live/WebSocket is unavailable (browser support varies).
 - Optional Playwright headless browser session with explicit navigation, page text and screenshot preview. It is not yet an autonomous computer-use agent.

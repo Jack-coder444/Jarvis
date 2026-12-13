@@ -54,13 +54,13 @@ Terminal:
 python main.py
 ```
 
-Dashboard:
+Start the dashboard and optional Linux desktop together:
 
 ```bash
-uvicorn dashboard.app:app --host 0.0.0.0 --port 8000
+bash scripts/start_jarvis.sh
 ```
 
-Open the forwarded port in Codespaces. Keep the port private. The dashboard is responsive and can be opened on a phone.
+The launcher starts the Docker desktop when Docker Compose is available, then starts the dashboard and checks its health endpoint. Open the forwarded port 8000 in Codespaces. Keep ports 8000 and 6080 private. The dashboard is responsive and can be opened on a phone. The Codespace still needs to be running.
 
 ## Voice
 

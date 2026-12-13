@@ -64,6 +64,10 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('@app.get("/api/files/read")', self.source)
         self.assertIn('@app.post("/api/files/write")', self.source)
 
+    def test_chat_handler_is_async_for_fetch_requests(self):
+        self.assertIn("async function sendChat()", self.source)
+        self.assertNotIn("function sendChat(){const message=$('message').value.trim();if(!message)return;$('chatStatus').textContent='Processing…';$('answer').textContent='';try{const r=await fetch", self.source)
+
     def test_browser_voice_fallback_and_desktop_dock_exist(self):
         self.assertIn("function startBrowserVoice", self.source)
         self.assertIn("SpeechRecognition", self.source)

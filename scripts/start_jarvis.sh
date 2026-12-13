@@ -15,7 +15,9 @@ fi
 mkdir -p .jarvis
 
 if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
-  bash scripts/start_desktop.sh
+  if ! bash scripts/start_desktop.sh; then
+    echo "Cloud desktop could not start; continuing with the headless browser fallback."
+  fi
 else
   echo "Docker Compose is unavailable; starting JARVIS with the headless browser option."
 fi

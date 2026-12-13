@@ -79,6 +79,20 @@ class CloudBrowser:
         self._page = pages[0] if pages else await self._context.new_page()
         self._page.set_default_timeout(15000)
 
+    async def _snapshot(self, status_code: int | None = None) -> dict:
+        screenshot = await self._page.screenshot(type="jpeg", quality=65, full_page=False)
+        title = await self._page.title()
+        text = (await self._page.locator("body").inner_text())[:6000]
+        return {
+            "ok": True,
+            "mode": self._mode,
+            "url": self._page.url,
+            "title": title[:300],
+            "status_code": status_code,
+            "text": text,
+            "screenshot": base64.b64encode(screenshot).decode("ascii"),
+        }
+
     async def open(self, url: str) -> dict:
         safe_url = self._validate_url(url)
         async with self._lock:
@@ -87,21 +101,36 @@ class CloudBrowser:
                 safe_url, wait_until="domcontentloaded", timeout=30000
             )
             await self._page.wait_for_timeout(700)
-            screenshot = await self._page.screenshot(
-                type="jpeg", quality=65, full_page=False
-            )
-            title = await self._page.title()
-            page_url = self._page.url
-            text = (await self._page.locator("body").inner_text())[:6000]
-            return {
-                "ok": True,
-                "mode": self._mode,
-                "url": page_url,
-                "title": title[:300],
-                "status_code": response.status if response else None,
-                "text": text,
-                "screenshot": base64.b64encode(screenshot).decode("ascii"),
-            }
+            return await self._snapshot(response.status if response else None)
+
+    async def click_link(self, text: str) -> dict:
+        label = text.strip()
+        if not label or len(label) > 200:
+            raise ValueError("Enter the exact visible text of a link (up to 200 characters).")
+        if __import__("re").search(r"\\b(pay|purchase|checkout|order|delete|remove|submit|transfer|sign in|log out)\\b", label, __import__("re").I):
+            raise ValueError("This link may trigger a consequential action and is blocked.")
+        async with self._lock:
+            await self._ensure_started()
+            await self._page.get_by_role("link", name=label, exact=True).first.click(timeout=15000)
+            await self._page.wait_for_load_state("domcontentloaded", timeout=15000)
+            return await self._snapshot()
+
+    async def fill_field(self, label: str, value: str) -> dict:
+        field_label = label.strip()
+        if not field_label or len(field_label) > 100 or len(value) > 1000:
+            raise ValueError("Provide a field label and a value of at most 1,000 characters.")
+        if __import__("re").search(r"\\b(password|passcode|card|cvv|security code|ssn|social security|bank|account number|token|secret)\\b", field_label, __import__("re").I):
+            raise ValueError("Sensitive fields such as passwords and payment details are blocked.")
+        async with self._lock:
+            await self._ensure_started()
+            locator = self._page.get_by_label(field_label, exact=True).first
+            tag = await locator.evaluate("(element) => element.tagName.toLowerCase()")
+            input_type = (await locator.get_attribute("type") or "text").lower()
+            if tag not in {"input", "textarea"} or input_type not in {"text", "search", "url"}:
+                raise ValueError("Only labelled text, search and URL fields can be filled.")
+            await locator.fill(value)
+            return await self._snapshot()
+
 
     async def status(self) -> dict:
         if not self._page or self._page.is_closed():

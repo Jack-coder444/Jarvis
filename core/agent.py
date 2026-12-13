@@ -90,6 +90,7 @@ class JarvisAgent:
             "name": settings.APP_NAME,
             "provider": self.brain.active_provider,
             "model": self.brain.active_model,
+            "ai_configured": self.brain.is_configured,
             "memory": "sqlite",
             "saved_facts": len(self.memory.all_facts()),
             "tools": self.tools.descriptions(),

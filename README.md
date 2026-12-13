@@ -70,6 +70,10 @@ The free Gemini API tier has usage quotas and its free-tier content may be used 
 
 Microphone access generally requires HTTPS or localhost. Codespaces forwarded ports provide HTTPS. Browser speech recognition availability varies by browser and device; some implementations send audio to the browser vendor's speech service.
 
+## Safe built-in tools
+
+JARVIS currently exposes a small explicit tool registry with a UTC clock and arithmetic-only calculator. The chat recognises simple time and calculation requests, while the dashboard API exposes tool discovery, execution and approval/rejection routes. Tool handlers must be explicitly registered by the application; the model cannot run arbitrary shell commands or invent a tool. Approval requests are held in process memory and are not durable across server restarts.
+
 ## Workspace file manager
 
 The desktop's **Files** app can list, open and save UTF-8 text files under the dedicated `workspace/` directory. It supports common text formats such as Markdown, text, JSON, CSV, Python, HTML, CSS, JavaScript and YAML. Paths are confined to that directory; hidden files, symlinks, unsupported file types and files over 1 MB are blocked. Replacing an existing file requires an explicit confirmation in the UI.

@@ -28,7 +28,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Check shell script syntax
-        run: bash -n scripts/*.sh desktop/start.sh
+        run: for script in scripts/*.sh desktop/start.sh; do bash -n "$script"; done
       - name: Check embedded dashboard JavaScript syntax
         run: |
           python - <<'PY'

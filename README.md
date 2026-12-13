@@ -80,7 +80,7 @@ The dashboard rejects cross-origin state-changing browser requests and checks th
 
 ## Safe built-in tools
 
-JARVIS currently exposes a small explicit tool registry with a UTC clock and arithmetic-only calculator. The chat recognises simple time and calculation requests, while the dashboard API exposes tool discovery, execution and approval/rejection routes. Tool handlers must be explicitly registered by the application; the model cannot run arbitrary shell commands or invent a tool. Approval requests are held in process memory and are not durable across server restarts.
+JARVIS currently exposes a small explicit tool registry with a UTC clock and arithmetic-only calculator. The chat recognises simple time and calculation requests, while the dashboard API exposes tool discovery, execution and approval/rejection routes. The desktop's **Approvals** app lists pending actions with their arguments so you can approve or reject them. Tool handlers must be explicitly registered by the application; the model cannot run arbitrary shell commands or invent a tool. Approval requests are held in process memory and are not durable across server restarts.
 
 ## Desktop customisation
 

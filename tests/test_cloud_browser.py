@@ -16,6 +16,19 @@ class CloudBrowserSafetyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             CloudBrowser._validate_url("http://127.0.0.1:8000")
 
+    def test_rejects_shared_non_public_address_space(self):
+        from unittest.mock import patch
+        records = [(2, 1, 6, "", ("100.100.100.200", 0))]
+        with patch("core.cloud_browser.socket.getaddrinfo", return_value=records):
+            with self.assertRaises(ValueError):
+                CloudBrowser._validate_url("http://metadata.example")
+
+    def test_rejects_hostname_without_resolved_addresses(self):
+        from unittest.mock import patch
+        with patch("core.cloud_browser.socket.getaddrinfo", return_value=[]):
+            with self.assertRaises(ValueError):
+                CloudBrowser._validate_url("http://empty-dns.example")
+
     def test_rejects_embedded_credentials(self):
         with self.assertRaises(ValueError):
             CloudBrowser._validate_url("https://user:password@example.com")

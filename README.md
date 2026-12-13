@@ -70,6 +70,10 @@ The free Gemini API tier has usage quotas and its free-tier content may be used 
 
 Microphone access generally requires HTTPS or localhost. Codespaces forwarded ports provide HTTPS. Browser speech recognition availability varies by browser and device; some implementations send audio to the browser vendor's speech service.
 
+## API safety
+
+The dashboard rejects cross-origin state-changing browser requests and checks the WebSocket origin when one is supplied. Live voice frames are size-limited and validated before decoding. Keep the forwarded Codespaces port **private**. These checks are defence-in-depth, not a substitute for authentication or a production security review; do not expose the prototype publicly or connect sensitive accounts.
+
 ## Safe built-in tools
 
 JARVIS currently exposes a small explicit tool registry with a UTC clock and arithmetic-only calculator. The chat recognises simple time and calculation requests, while the dashboard API exposes tool discovery, execution and approval/rejection routes. Tool handlers must be explicitly registered by the application; the model cannot run arbitrary shell commands or invent a tool. Approval requests are held in process memory and are not durable across server restarts.

@@ -23,6 +23,8 @@ Keep the forwarded port private. The browser endpoints are:
 
 The browser rejects local/private IP destinations and checks requests, but this is still a prototype. Do not use it for sensitive accounts or private data.
 
+> **Architecture note:** Kasm's current installer supports ARM64 as well as AMD64, but not every published desktop image is available for both architectures. Check Kasm's image support matrix before selecting an ARM VM. Its published minimum host requirement is 2 CPU cores, 4 GB RAM and 75 GB SSD; a default desktop session can need roughly another 2.7 GB RAM and 2 cores. A small free VM may therefore be too constrained for a comfortable desktop. See [Kasm system requirements](https://docs.kasm.com/docs/latest/explanations/system-requirements) and [default image architecture support](https://docs.kasm.com/docs/develop/how-to/workspaces-sessions/container-workspace/custom-images).
+
 ## Persistent desktop: Oracle Always Free + Kasm Community Edition
 
 This is a separate, later deployment. It is not automatically created by this repository.

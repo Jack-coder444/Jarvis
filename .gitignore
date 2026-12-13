@@ -4,3 +4,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .streamlit/secrets.toml
+memory/*.db
+memory/*.db-*
+
+# Local runtime logs and PID files
+.jarvis/

@@ -27,6 +27,13 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn("function installWindowControls", self.source)
         self.assertIn("function saveWorkspaceFile", self.source)
 
+    def test_state_changing_api_and_voice_frames_have_basic_guards(self):
+        self.assertIn("protect_state_changing_requests", self.source)
+        self.assertIn("Cross-origin state changes are blocked.", self.source)
+        self.assertIn("websocket.close(code=1008)", self.source)
+        self.assertIn("base64.b64decode(encoded, validate=True)", self.source)
+        self.assertIn("len(audio) > 128000", self.source)
+
     def test_safe_tool_and_approval_api_routes_exist(self):
         self.assertIn('@app.get("/api/tools")', self.source)
         self.assertIn('@app.post("/api/tools/run")', self.source)

@@ -70,6 +70,12 @@ The free Gemini API tier has usage quotas and its free-tier content may be used 
 
 Microphone access generally requires HTTPS or localhost. Codespaces forwarded ports provide HTTPS. Browser speech recognition availability varies by browser and device; some implementations send audio to the browser vendor's speech service.
 
+## Workspace file manager
+
+The desktop's **Files** app can list, open and save UTF-8 text files under the dedicated `workspace/` directory. It supports common text formats such as Markdown, text, JSON, CSV, Python, HTML, CSS, JavaScript and YAML. Paths are confined to that directory; hidden files, symlinks, unsupported file types and files over 1 MB are blocked. Replacing an existing file requires an explicit confirmation in the UI.
+
+This is a project workspace, not a general-purpose file manager for the host or the user's personal device. It does not expose the repository's secrets or arbitrary filesystem paths.
+
 ## JARVIS desktop shell
 
 The dashboard now includes a desktop-style application launcher and movable windows. Use the **Start** button to launch Assistant, Cloud Browser, Memory or System Monitor. Window title bars can be dragged, and each window has minimise and close controls. On desktop, use Ctrl/Cmd + K to open the application launcher. The layout adapts to mobile screens.

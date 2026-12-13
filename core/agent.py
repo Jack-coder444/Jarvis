@@ -82,7 +82,7 @@ class JarvisAgent:
     async def browser_command(self, user_text: str, browser):
         """Execute only explicit, narrowly-scoped browser commands from the user."""
         text = user_text.strip()
-        open_match = re.match(r"^open (?:the )?(?:website|url)\\s+(https?://\\S+)$", text, re.I)
+        open_match = re.match(r"^open (?:the )?(?:website|url)\s+(https?://\S+)$", text, re.I)
         click_match = re.match(r"""^click (?:the )?link ["'](.{1,200})["']$""", text, re.I)
         fill_match = re.match(r"""^fill (?:the )?field ["'](.{1,100})["'] with ["'](.*?)["']$""", text, re.I)
         result = None

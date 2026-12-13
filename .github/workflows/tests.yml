@@ -1,5 +1,9 @@
 name: JARVIS CORE tests
 
+concurrency:
+  group: jarvis-core-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:

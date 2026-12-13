@@ -26,6 +26,13 @@ class DesktopContainerTests(unittest.TestCase):
         self.assertIn("chmod 600 .env", launcher)
         self.assertIn(".env", gitignore)
 
+    def test_one_command_launcher_starts_dashboard_and_ignores_runtime_state(self):
+        launcher = (ROOT / "scripts" / "start_jarvis.sh").read_text(encoding="utf-8")
+        gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("uvicorn dashboard.app:app", launcher)
+        self.assertIn("127.0.0.1:8000/health", launcher)
+        self.assertIn(".jarvis/", gitignore)
+
     def test_browser_controller_supports_localhost_cdp_only(self):
         browser = (ROOT / "core" / "cloud_browser.py").read_text(encoding="utf-8")
         self.assertIn("connect_over_cdp(cdp_url)", browser)

@@ -55,6 +55,19 @@ class JarvisAgent:
                 self._save_exchange(text, answer)
                 return answer
 
+        if re.match(r"^(?:what time is it|tell me the time|current time)\\??$", text, re.I):
+            result = self.tools.run("get_current_time")
+            answer = "The current time is " + str(result["result"]) + " (UTC)."
+            self._save_exchange(text, answer)
+            return answer
+
+        calculate_match = re.match(r"^(?:calculate|work out)\\s+(.+)$", text, re.I)
+        if calculate_match:
+            result = self.tools.run("calculate", {"expression": calculate_match.group(1)})
+            answer = "The result is " + str(result["result"]) + "."
+            self._save_exchange(text, answer)
+            return answer
+
         history = self.memory.recent_messages(limit=18)
         facts = self.memory.all_facts()
         context = ""

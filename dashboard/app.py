@@ -263,7 +263,10 @@ async def live_voice(websocket: WebSocket):
         from google import genai
         from google.genai import types
 
-        client = genai.Client(api_key=settings.GEMINI_API_KEY)
+        client = genai.Client(
+            api_key=settings.GEMINI_API_KEY,
+            http_options={"api_version": "v1beta"},
+        )
         saved_facts = agent.memory.all_facts()
         voice_instructions = settings.SYSTEM_PROMPT
         if saved_facts:
@@ -297,7 +300,7 @@ async def live_voice(websocket: WebSocket):
                             await websocket.send_json({"type": "error", "message": "Audio frame exceeds the allowed size."})
                             continue
                         await session.send_realtime_input(
-                            media=types.Blob(data=audio, mime_type="audio/pcm;rate=16000")
+                            audio=types.Blob(data=audio, mime_type="audio/pcm;rate=16000")
                         )
 
             async def receive_audio():

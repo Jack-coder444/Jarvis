@@ -9,7 +9,6 @@ on:
   push:
     branches:
       - main
-      - feature/jarvis-core-build
   pull_request:
     branches:
       - main

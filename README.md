@@ -70,6 +70,10 @@ The free Gemini API tier has usage quotas and its free-tier content may be used 
 
 Microphone access generally requires HTTPS or localhost. Codespaces forwarded ports provide HTTPS. Browser speech recognition availability varies by browser and device; some implementations send audio to the browser vendor's speech service.
 
+## Cloud desktop container
+
+A lightweight XFCE/Chromium Linux desktop can run beside the dashboard in the Codespace using Docker Compose. Start it with `bash scripts/start_desktop.sh`; the script creates a private VNC password in the ignored `.env` file. Open the private forwarded port 6080 to use the desktop. JARVIS can attach its Playwright controller to the same Chromium session through a loopback-only DevTools port. See [cloud desktop setup](cloud/README.md) for resource and security limitations.
+
 ## API safety
 
 The dashboard rejects cross-origin state-changing browser requests and checks the WebSocket origin when one is supplied. Live voice frames are size-limited and validated before decoding. Keep the forwarded Codespaces port **private**. These checks are defence-in-depth, not a substitute for authentication or a production security review; do not expose the prototype publicly or connect sensitive accounts.

@@ -39,6 +39,10 @@ class AgentBrowserCommandTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["browser"]["url"], "https://example.com")
         self.assertIn("Browser action complete", result["answer"])
 
+    async def test_domain_without_scheme_is_opened_over_https(self):
+        result = await self.agent.browser_command("open youtube.com", self.browser)
+        self.assertEqual(result["browser"]["url"], "https://youtube.com")
+
     async def test_click_link_command_uses_browser(self):
         result = await self.agent.browser_command('click link "Documentation"', self.browser)
         self.assertEqual(result["browser"]["title"], "Next page")

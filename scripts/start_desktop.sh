@@ -21,6 +21,11 @@ if ! grep -q '^JARVIS_DESKTOP_PASSWORD=' .env 2>/dev/null; then
   echo "Save it somewhere private; do not paste it into chat."
 fi
 
+if ! grep -q '^JARVIS_BROWSER_CDP_URL=' .env 2>/dev/null; then
+  printf '\\nJARVIS_BROWSER_CDP_URL=http://127.0.0.1:9222\\n' >> .env
+  chmod 600 .env
+fi
+
 docker compose up -d --build
 echo "JARVIS cloud desktop started. Open the private forwarded port 6080."
 echo "The browser debugging port 9222 is bound to localhost only."

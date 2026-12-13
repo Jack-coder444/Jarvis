@@ -19,7 +19,9 @@ trap cleanup EXIT
 sleep 2
 
 dbus-launch --exit-with-session startxfce4 &
-x11vnc -display :1 -rfbport 5901 -forever -shared -passwd "$VNC_PASSWORD" -localhost &
+x11vnc -storepasswd "$VNC_PASSWORD" /config/vnc.pass >/dev/null
+chmod 600 /config/vnc.pass
+x11vnc -display :1 -rfbport 5901 -forever -shared -rfbauth /config/vnc.pass -localhost &
 websockify --web=/usr/share/novnc/ 6080 127.0.0.1:5901 &
 chromium --no-sandbox --disable-dev-shm-usage --remote-debugging-address=0.0.0.0 \
   --remote-debugging-port=9222 --user-data-dir=/config/chromium \

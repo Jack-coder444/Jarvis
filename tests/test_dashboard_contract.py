@@ -15,6 +15,11 @@ class DashboardContractTests(unittest.TestCase):
     def test_dashboard_module_is_valid_python(self):
         self.assertIsNotNone(self.tree)
 
+    def test_live_api_uses_documented_v1beta_audio_input(self):
+        self.assertIn('http_options={"api_version": "v1beta"}', self.source)
+        self.assertIn('audio=types.Blob(data=audio, mime_type="audio/pcm;rate=16000")', self.source)
+        self.assertNotIn('media=types.Blob(data=audio, mime_type="audio/pcm;rate=16000")', self.source)
+
     def test_voice_status_and_websocket_routes_exist(self):
         self.assertIn('@app.get("/api/voice/status")', self.source)
         self.assertIn('@app.get("/api/voice/live")', self.source)

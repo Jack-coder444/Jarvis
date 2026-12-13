@@ -12,7 +12,7 @@ if ! grep -q '^JARVIS_DESKTOP_PASSWORD=' .env 2>/dev/null; then
     echo "OpenSSL is required to generate a private desktop password." >&2
     exit 1
   fi
-  password="$(openssl rand -hex 8)"
+  password="$(openssl rand -base64 16 | tr -dc 'A-Za-z0-9' | cut -c1-8)"
   touch .env
   chmod 600 .env
   printf '\nJARVIS_DESKTOP_PASSWORD=%s\n' "$password" >> .env
@@ -22,7 +22,7 @@ if ! grep -q '^JARVIS_DESKTOP_PASSWORD=' .env 2>/dev/null; then
 fi
 
 if ! grep -q '^JARVIS_BROWSER_CDP_URL=' .env 2>/dev/null; then
-  printf '\\nJARVIS_BROWSER_CDP_URL=http://127.0.0.1:9222\\n' >> .env
+  printf '\nJARVIS_BROWSER_CDP_URL=http://127.0.0.1:9222\n' >> .env
   chmod 600 .env
 fi
 

@@ -78,6 +78,10 @@ The dashboard rejects cross-origin state-changing browser requests and checks th
 
 JARVIS currently exposes a small explicit tool registry with a UTC clock and arithmetic-only calculator. The chat recognises simple time and calculation requests, while the dashboard API exposes tool discovery, execution and approval/rejection routes. Tool handlers must be explicitly registered by the application; the model cannot run arbitrary shell commands or invent a tool. Approval requests are held in process memory and are not durable across server restarts.
 
+## Desktop customisation
+
+The **Settings** app provides four colour themes (Stark blue, Violet, Amber and Ice) plus a reduced-motion option. These preferences are saved locally in the browser and do not change the server-side configuration.
+
 ## Workspace file manager
 
 The desktop's **Files** app can list, open and save UTF-8 text files under the dedicated `workspace/` directory. It supports common text formats such as Markdown, text, JSON, CSV, Python, HTML, CSS, JavaScript and YAML. Paths are confined to that directory; hidden files, symlinks, unsupported file types and files over 1 MB are blocked. Replacing an existing file requires an explicit confirmation in the UI.

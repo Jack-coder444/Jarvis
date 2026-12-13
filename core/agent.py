@@ -1,6 +1,7 @@
 """JARVIS orchestration: brain, durable memory, planning and safe tools."""
 from __future__ import annotations
 
+import json
 import re
 
 from config import settings
@@ -83,7 +84,25 @@ class JarvisAgent:
         self.memory.add_message("assistant", answer)
 
     def create_plan(self, goal: str) -> dict:
-        return self.planner.create_plan(goal).to_dict()
+        plan = self.planner.create_plan(goal)
+        if getattr(self.brain, "is_configured", False):
+            prompt = (
+                "Create a practical plan for the following goal. Do not execute anything. "
+                "Return only a JSON object with a 'steps' array containing 3 to 10 concise, "
+                "ordered action strings. Include checks and approvals where appropriate. "
+                "Goal: " + goal.strip()
+            )
+            try:
+                raw = self.brain.respond([{"role": "user", "content": prompt}])
+                parsed = json.loads(raw)
+                steps = parsed.get("steps") if isinstance(parsed, dict) else parsed
+                if (isinstance(steps, list) and 3 <= len(steps) <= 10
+                        and all(isinstance(step, str) and 1 <= len(step.strip()) <= 300 for step in steps)):
+                    plan.steps = [step.strip() for step in steps]
+            except (ValueError, TypeError, json.JSONDecodeError, RuntimeError):
+                # A deterministic starter plan remains available when the provider fails.
+                pass
+        return plan.to_dict()
 
     def status(self) -> dict:
         return {

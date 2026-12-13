@@ -275,6 +275,26 @@ textarea{resize:vertical;min-height:78px}.chat-answer{white-space:pre-wrap;overf
 footer{max-width:1440px;margin:0 auto;padding:0 24px 25px;color:#627b96;font-size:10px;display:flex;justify-content:space-between;gap:12px}
 @media(max-width:1050px){main{grid-template-columns:220px minmax(300px,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){main{padding-bottom:112px}#desktopDock{bottom:8px;gap:3px;padding:6px}#desktopDock button{min-width:0;padding:9px 10px;font-size:10px}header{height:58px;padding:0 14px}.header-right{gap:8px;font-size:10px}main{padding:12px;display:flex;flex-direction:column;gap:12px}.core-panel{order:0;min-height:450px;padding:22px 12px}.left{order:1;display:grid;grid-template-columns:1fr 1fr;gap:10px}.right{order:2;display:flex}.core-wrap{width:238px;height:238px}.core-ring{width:132px;height:132px}.core-symbol{font-size:40px}.panel-body{padding:13px}.panel-head{padding:12px 14px}footer{padding:0 14px 18px;flex-direction:column}.left .panel{min-width:0}.stat{font-size:11px}.stat strong{font-size:10px}}
+ 
+#desktopDock{left:50%;right:auto;bottom:12px;transform:translateX(-50%);z-index:120}
+#startMenu{position:fixed;z-index:150;left:16px;bottom:76px;width:min(340px,calc(100vw - 32px));padding:14px;border:1px solid #54d9ff66;border-radius:18px;background:rgba(5,16,30,.97);box-shadow:0 18px 60px #000b,0 0 32px #1b9bc533;backdrop-filter:blur(24px);display:none}
+#startMenu.open{display:block;animation:menuIn .16s ease-out}
+@keyframes menuIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.start-title{display:flex;justify-content:space-between;align-items:center;padding:7px 8px 13px;border-bottom:1px solid var(--line);letter-spacing:.14em;font-size:11px;color:var(--cyan)}
+.start-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:12px}
+.start-grid button{min-height:62px;text-align:left;display:flex;align-items:center;gap:10px;padding:10px;background:#0b2037}
+.start-grid button span:first-child{font-size:20px;color:var(--cyan)}
+.panel.is-windowed{position:fixed!important;z-index:80!important;margin:0!important;display:flex!important;flex-direction:column;max-height:min(78vh,760px);overflow:hidden;resize:both;min-width:260px;min-height:170px;width:min(440px,calc(100vw - 24px));box-shadow:0 24px 80px #000b,0 0 28px #39c9ff20}
+.panel.is-windowed .panel-body{overflow:auto}
+.panel.is-windowed.window-front{z-index:100!important;outline:1px solid #54d9ff88}
+.panel.is-minimized{display:none!important}
+.panel-head{cursor:grab;user-select:none;touch-action:none}
+.window-controls{display:flex;gap:5px;align-items:center;margin-left:auto}
+.window-controls button{width:23px;height:23px;padding:0;border-radius:50%;font-size:12px;line-height:1;display:grid;place-items:center;background:#10243b}
+.window-controls button.close-window{color:#ff9c9c;border-color:#ff9c9c55}
+.window-controls button:hover{transform:none}
+#desktopDock button[data-start]{border-color:#54d9ff88;background:linear-gradient(145deg,#14547a,#10243b);font-weight:800}
+@media(max-width:700px){#desktopDock{left:8px;right:8px;bottom:8px;transform:none;justify-content:space-around}#desktopDock button{flex:1;min-width:0;padding:9px 5px;font-size:9px}#startMenu{left:8px;bottom:66px;width:min(340px,calc(100vw - 16px))}.panel.is-windowed{left:8px!important;top:70px!important;width:calc(100vw - 16px)!important;max-height:calc(100dvh - 150px);resize:none}}
 </style><link rel="manifest" href="/manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -315,18 +335,27 @@ footer{max-width:1440px;margin:0 auto;padding:0 24px 25px;color:#627b96;font-siz
 </aside>
 </main>
 <nav id="desktopDock" aria-label="JARVIS desktop workspaces">
-<button class="active" onclick="openWorkspace('assistantWindow',this)">✧ Assistant</button>
-<button onclick="openWorkspace('browserWindow',this)">⌘ Browser</button>
-<button onclick="openWorkspace('memoryWindow',this)">▤ Memory</button>
-<button onclick="openWorkspace('systemWindow',this)">◈ System</button>
+<button data-start onclick="toggleStartMenu()">⊞ Start</button>
+<button class="active" onclick="launchWindow('assistantWindow',this)">✧ Assistant</button>
+<button onclick="launchWindow('browserWindow',this)">⌘ Browser</button>
+<button onclick="launchWindow('memoryWindow',this)">▤ Memory</button>
+<button onclick="launchWindow('systemWindow',this)">◈ System</button>
 </nav>
+<section id="startMenu" aria-label="JARVIS application launcher"><div class="start-title"><span>JARVIS APPLICATIONS</span><button onclick="toggleStartMenu()" aria-label="Close menu">×</button></div><div class="start-grid">
+<button onclick="launchWindow('assistantWindow')"><span>✧</span><span>Assistant</span></button><button onclick="launchWindow('browserWindow')"><span>⌘</span><span>Cloud browser</span></button><button onclick="launchWindow('memoryWindow')"><span>▤</span><span>Memory</span></button><button onclick="launchWindow('systemWindow')"><span>◈</span><span>System monitor</span></button></div><div class="note" style="padding:12px 7px 3px">JARVIS CORE · Workspace environment</div></section>
 <footer><span>JARVIS CORE · FREE-FIRST DEVELOPMENT BUILD</span><span>Private workspace · Credentials remain server-side</span></footer>
 <script>
 const $=id=>document.getElementById(id);let browserRecognition=null;let lastAnswer='',voiceSocket=null,micStream=null,audioContext=null,processor=null,voiceActive=false,nextPlayTime=0;
 $('wave').innerHTML=Array.from({length:35},()=>'<i></i>').join('');
+let windowZ=100;
+function toggleStartMenu(){$('startMenu').classList.toggle('open');}
+function focusWindow(panel){document.querySelectorAll('.panel.is-windowed').forEach(p=>p.classList.remove('window-front'));panel.classList.add('window-front');panel.style.zIndex=String(++windowZ);}
+function launchWindow(id,button){const panel=$(id);if(!panel)return;$('startMenu').classList.remove('open');panel.classList.remove('is-minimized');if(!panel.classList.contains('is-windowed')){panel.classList.add('is-windowed');const presets={assistantWindow:[Math.max(18,innerWidth*.29),78,Math.min(620,innerWidth*.58)],systemWindow:[18,78,Math.min(370,innerWidth*.34)],memoryWindow:[18,300,Math.min(370,innerWidth*.34)],browserWindow:[Math.max(18,innerWidth*.58),110,Math.min(430,innerWidth*.38)]};const p=presets[id]||[24,90,420];panel.style.left=Math.min(p[0],Math.max(8,innerWidth-280))+'px';panel.style.top=Math.min(p[1],Math.max(65,innerHeight-220))+'px';panel.style.width=Math.min(p[2],innerWidth-16)+'px';}focusWindow(panel);if(button){document.querySelectorAll('#desktopDock button').forEach(b=>b.classList.remove('active'));button.classList.add('active');}}
+function installWindowControls(){document.querySelectorAll('main .panel').forEach(panel=>{const head=panel.querySelector(':scope > .panel-head');if(!head||head.querySelector('.window-controls'))return;const controls=document.createElement('span');controls.className='window-controls';const min=document.createElement('button');min.type='button';min.textContent='−';min.title='Minimise window';min.setAttribute('aria-label','Minimise window');min.addEventListener('click',e=>{e.stopPropagation();panel.classList.add('is-minimized');});const close=document.createElement('button');close.type='button';close.textContent='×';close.title='Close window';close.className='close-window';close.setAttribute('aria-label','Close window');close.addEventListener('click',e=>{e.stopPropagation();panel.classList.remove('is-windowed','window-front','is-minimized');panel.style.left='';panel.style.top='';panel.style.width='';});controls.append(min,close);head.append(controls);head.addEventListener('pointerdown',e=>{if(!panel.classList.contains('is-windowed')||e.target.closest('button'))return;focusWindow(panel);const x=e.clientX,y=e.clientY,r=panel.getBoundingClientRect(),left=r.left,top=r.top;const move=ev=>{panel.style.left=Math.max(0,Math.min(innerWidth-panel.offsetWidth,left+ev.clientX-x))+'px';panel.style.top=Math.max(48,Math.min(innerHeight-90,top+ev.clientY-y))+'px';};const up=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);};window.addEventListener('pointermove',move);window.addEventListener('pointerup',up,{once:true});});panel.addEventListener('pointerdown',()=>{if(panel.classList.contains('is-windowed'))focusWindow(panel);});});}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('startMenu').classList.remove('open');if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();toggleStartMenu();}});
 function openWorkspace(id,button){const target=$(id);if(!target)return;target.scrollIntoView({behavior:'smooth',block:'center'});document.querySelectorAll('#desktopDock button').forEach(b=>b.classList.remove('active'));if(button)button.classList.add('active');target.classList.add('window-focus');setTimeout(()=>target.classList.remove('window-focus'),1100);}
 function setState(state,caption){$('coreState').textContent=state;$('coreCaption').textContent=caption;document.body.classList.toggle('listening',state==='Listening');document.body.classList.toggle('speaking',state==='JARVIS speaking');}
-function clock(){ $('clock').textContent=new Date().toLocaleTimeString([], {hour12:false});}clock();setInterval(clock,1000);
+function clock(){ $('clock').textContent=new Date().toLocaleTimeString([], {hour12:false});}clock();setInterval(clock,1000);installWindowControls();
 async function refreshStatus(){try{const r=await fetch('/api/status'),d=await r.json();$('connection').textContent='CONNECTED';$('provider').textContent=d.provider||'Ready on first request';$('model').textContent=d.model||'Configured';$('factCount').textContent=d.saved_facts??0;$('voiceEngine').textContent=d.live_voice?'Gemini Live + fallback':'Browser fallback';$('voiceNote').textContent=d.live_voice?'Live voice enabled. Microphone audio is sent to Google Gemini for processing.':'Add GEMINI_API_KEY to the private .env file to enable Gemini Live.';const b=await fetch('/api/browser/status').then(x=>x.json());$('browserStatus').textContent=b.running?'Active':'Standby';}catch(e){$('connection').textContent='OFFLINE';}}
 async function sendChat(){const message=$('message').value.trim();if(!message)return;$('chatStatus').textContent='Processing…';$('answer').textContent='';try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Request failed');lastAnswer=d.answer;$('answer').textContent=lastAnswer;$('chatStatus').textContent='Response received';refreshStatus();}catch(e){$('answer').textContent=e.message;$('chatStatus').textContent='Request failed';}}
 $('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))sendChat();});

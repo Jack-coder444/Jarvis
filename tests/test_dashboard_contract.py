@@ -34,6 +34,12 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn("base64.b64decode(encoded, validate=True)", self.source)
         self.assertIn("len(audio) > 128000", self.source)
 
+    def test_task_planner_app_is_available_in_desktop(self):
+        self.assertIn('id="planWindow"', self.source)
+        self.assertIn("function createPlan()", self.source)
+        self.assertIn("launchWindow('planWindow')", self.source)
+        self.assertIn("fetch('/api/plan'", self.source)
+
     def test_safe_tool_and_approval_api_routes_exist(self):
         self.assertIn('@app.get("/api/tools")', self.source)
         self.assertIn('@app.post("/api/tools/run")', self.source)

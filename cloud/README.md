@@ -25,6 +25,16 @@ The browser rejects local/private IP destinations and checks requests, but this 
 
 > **Architecture note:** Kasm's current installer supports ARM64 as well as AMD64, but not every published desktop image is available for both architectures. Check Kasm's image support matrix before selecting an ARM VM. Its published minimum host requirement is 2 CPU cores, 4 GB RAM and 75 GB SSD; a default desktop session can need roughly another 2.7 GB RAM and 2 cores. A small free VM may therefore be too constrained for a comfortable desktop. See [Kasm system requirements](https://docs.kasm.com/docs/latest/explanations/system-requirements) and [default image architecture support](https://docs.kasm.com/docs/develop/how-to/workspaces-sessions/container-workspace/custom-images).
 
+## Codespaces visual desktop (lightweight prototype)
+
+A lightweight Linux desktop can also run alongside JARVIS in the Codespace using the included Docker Compose service. It contains XFCE, Chromium and noVNC, with a persistent browser profile volume. This gives you a real remote Linux desktop in a browser tab rather than only the assistant's dashboard.
+
+Start it from the Codespace terminal with `bash scripts/start_desktop.sh`. The script checks Docker Compose, generates a private VNC password in the ignored `.env` file if needed, and builds the desktop container. Open forwarded port **6080** and enter the VNC password. Keep that port private. The Chromium DevTools endpoint is mapped to host loopback only; JARVIS connects to it through `JARVIS_BROWSER_CDP_URL=http://127.0.0.1:9222`. Restart the JARVIS dashboard after setting this variable.
+
+The desktop's browser profile persists in a Docker volume. Treat it as a separate, low-trust browsing profile: do not sign into banking, primary email, password managers or other sensitive accounts. The current JARVIS browser integration can navigate and inspect the visible browser; it does not yet have unrestricted click, form-submit, download or OS-level control.
+
+**Important limitations:** This desktop runs inside the Codespace, so it stops when the Codespace stops or reaches its maximum lifetime. Codespaces also consumes included compute quota while active. It is a convenient free-first development desktop, not an always-on VM. For persistent use, provision a separate cloud VM and follow the Kasm section below.
+
 ## Persistent desktop: Oracle Always Free + Kasm Community Edition
 
 This is a separate, later deployment. It is not automatically created by this repository.
